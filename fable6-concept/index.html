@@ -7,7 +7,7 @@
 <meta name="claude:search" content="Unofficial concept trailer for a fictional model, Claude Fable 6. In 98 seconds, 40,000 particles visualize five speculative breakthroughs: 100 million tokens of context, 4,096 parallel lines of reasoning, 31 days of autonomy, 3,000 tokens per second and 40 ms of voice and video latency. The particles then form a giant 6, before a hard cut to Anthropic.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,300;8..60,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,300;8..60,400;8..60,500&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#faf9f5;--ink:#141413;--mut:#6b6a64;--line:#e3dacc;--ac:#d97757;--card:#f0eee6}
 *{box-sizing:border-box;min-width:0}
@@ -111,22 +111,24 @@ function sample(txt,weight,outH,X,Y,Z,Ed,zi,ze,seed){
 }
 function buildGlyphs(){sample('Fable',300,290,FX,FY,null,FE,0,0,9)}
 buildGlyphs();
-/* the 6 is a calligraphic stroke, so it can be written in order */
-const SS=new Float32Array(N),RA=new Float32Array(N),C6=[],L6=[];
-{const n=900,R=170,Rt=520;let L=0;
-  for(let k=0;k<=n;k++){const d=-70-465*k/n,th=d*Math.PI/180,u=cl((d+215)/145),rr=R+(Rt-R)*u**1.6,x=Math.cos(th)*rr*.94,y=150+Math.sin(th)*rr;
-    if(k)L+=Math.hypot(x-C6[C6.length-3],y-C6[C6.length-2]);C6.push(x,y,th);L6.push(L)}
-  for(let k=0;k<=n;k++)L6[k]/=L}
+/* the 6 is the real serif glyph; a spiral centerline mapped onto it gives the order the pen writes it in */
+const SS=new Float32Array(N),RA=new Float32Array(N),C6R=[],C6=[],L6=[];
+{const n=900,R=170,Rt=520;
+  for(let k=0;k<=n;k++){const d=-70-465*k/n,th=d*Math.PI/180,u=cl((d+215)/145),rr=R+(Rt-R)*u**1.6;C6R.push(Math.cos(th)*rr*.94,150+Math.sin(th)*rr)}}
 function c6(s){s=cl(s);let lo=0,hi=L6.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(L6[m]<s)lo=m;else hi=m}
-  const f=(s-L6[lo])/Math.max(1e-6,L6[hi]-L6[lo]),x=lerp(C6[lo*3],C6[hi*3],f),y=lerp(C6[lo*3+1],C6[hi*3+1],f),dx=C6[hi*3]-C6[lo*3],dy=C6[hi*3+1]-C6[lo*3+1],l=Math.hypot(dx,dy)||1;
-  return[x,y,-dy/l,dx/l,lerp(C6[lo*3+2],C6[hi*3+2],f)]}
-const w6=(s,th)=>(7+54*Math.abs(Math.cos(th))**1.6)*Math.min(1,.45+s*8);
+  const f=(s-L6[lo])/Math.max(1e-6,L6[hi]-L6[lo]);return[lerp(C6[lo*2],C6[hi*2],f),lerp(C6[lo*2+1],C6[hi*2+1],f)]}
 const PEN0=82.5,PEN1=84.45,PINV=v=>{let lo=0,hi=1;for(let k=0;k<20;k++){const m=(lo+hi)/2;(E.io(m)*.3+m*.7<v)?lo=m:hi=m}return lo},PEN=t=>{const u=seg(t,PEN0,PEN1);return E.io(u)*.3+u*.7};
-function buildSix(){const r=rng(5),[bx0,by0,nx0,ny0]=c6(.004);const ball=[bx0,by0];
-  for(let i=0;i<N;i++){let x,y,s,e;
-    if(r()<.06){const an=r()*6.2832,rd=Math.sqrt(r())*21;x=ball[0]+Math.cos(an)*rd;y=ball[1]+Math.sin(an)*rd;s=0;e=r()<.55}
-    else{for(;;){s=r();const c=c6(s),w=w6(s,c[4]);if(r()*57<w){const v=r()-.5;x=c[0]+c[2]*v*w;y=c[1]+c[3]*v*w;e=Math.abs(v)>.38;break}}}
-    SX[i]=x;SY[i]=y+5;SZ[i]=(r()-.5)*(e?36:56);SE[i]=e?1:0;SS[i]=s;RA[i]=Math.atan2(y+5,x)+(r()-.5)*.35}
+function buildSix(){
+  sample('6',500,640,SX,SY,SZ,SE,64,30,5);
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let i=0;i<N;i++){x0=Math.min(x0,SX[i]);x1=Math.max(x1,SX[i]);y0=Math.min(y0,SY[i]);y1=Math.max(y1,SY[i])}
+  let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(let k=0;k<C6R.length;k+=2){a0=Math.min(a0,C6R[k]);a1=Math.max(a1,C6R[k]);b0=Math.min(b0,C6R[k+1]);b1=Math.max(b1,C6R[k+1])}
+  const ins=(x1-x0)*.11;C6.length=0;L6.length=0;let L=0;
+  for(let k=0;k<C6R.length;k+=2){const x=x0+ins+(C6R[k]-a0)/(a1-a0)*(x1-x0-2*ins),y=y0+ins*.8+(C6R[k+1]-b0)/(b1-b0)*(y1-y0-1.6*ins);
+    if(k)L+=Math.hypot(x-C6[C6.length-2],y-C6[C6.length-1]);C6.push(x,y);L6.push(L)}
+  for(let k=0;k<L6.length;k++)L6[k]/=L;
+  const r=rng(13),M=L6.length;
+  for(let i=0;i<N;i++){let bd=1e18,bk=0;for(let k=0;k<M;k+=3){const dx=SX[i]-C6[k*2],dy=SY[i]-C6[k*2+1],d=dx*dx+dy*dy;if(d<bd){bd=d;bk=k}}
+    SS[i]=L6[bk];RA[i]=Math.atan2(SY[i],SX[i])+(r()-.5)*.35}
 }
 buildSix();
 
@@ -215,12 +217,12 @@ const LAY={
     /* a pen of light writes the 6 in one stroke; the ring feeds it as it goes */
     const sh=PEN(t);
     if(i<900&&t<PEN1+.35){const c=c6(sh),j=E.io(seg(t,PEN1,PEN1+.35));
-      const px=c[0]+(R1[i]-.5)*9,py=c[1]+5+(R2[i]-.5)*9;o.x=lerp(lerp(bx,px,E.o(seg(t,PEN0-.4,PEN0))),TX,j);o.y=lerp(lerp(by,py,E.o(seg(t,PEN0-.4,PEN0))),TY,j);o.z=lerp(bz,TZ,j);
-      o.s=1.8;o.a=lerp(.3,SE[i]?.55:.13,j);o.c=.2;return}
+      const px=c[0]+(R1[i]-.5)*9,py=c[1]+(R2[i]-.5)*9;o.x=lerp(lerp(bx,px,E.o(seg(t,PEN0-.4,PEN0))),TX,j);o.y=lerp(lerp(by,py,E.o(seg(t,PEN0-.4,PEN0))),TY,j);o.z=lerp(bz,TZ,j);
+      o.s=1.8;o.a=lerp(.3,SE[i]?.55:.19,j);o.c=.2;return}
     const st=PEN0+PINV(SS[i])*(PEN1-PEN0),f=seg(t,st-.55,st),e=1-(1-f)**3,k=1-e,bend=Math.sin(Math.PI*e)*(R4[i]-.5)*90;
     const dx=TX-bx,dy=TY-by,dl=Math.hypot(dx,dy)||1;
     o.x=lerp(bx,TX,e)-dy/dl*bend;o.y=lerp(by,TY,e)+dx/dl*bend;o.z=lerp(bz,TZ,e);
-    const glint=Math.exp(-(((t-st)/.1)**2)),shm=.8+.2*Math.sin(t*2.2+R1[i]*40),fin=(SE[i]?.55:.13)*shm;
+    const glint=Math.exp(-(((t-st)/.1)**2)),shm=.8+.2*Math.sin(t*2.2+R1[i]*40),fin=(SE[i]?.55:.19)*shm;
     o.s=SE[i]?1.7:1.5;o.a=(f>0?lerp(.07,fin,e):.05)+.5*glint*(SE[i]?1:.5);o.c=lerp(.5,SE[i]?.06:.9,e)*(1-glint*.7);
   }
 };
@@ -632,8 +634,8 @@ window.__audio=async()=>{
   for(let i=0;i<n;i++){pcm[i*2]=Math.max(-1,Math.min(1,L[i]))*32767;pcm[i*2+1]=Math.max(-1,Math.min(1,Rr[i]))*32767}
   const u8=new Uint8Array(pcm.buffer);let s='';for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s);
 };
-const go=()=>{buildGlyphs();force=true};
-Promise.all([document.fonts.load(`300 100px ${SERIF}`),document.fonts.load(`400 100px ${SERIF}`),document.fonts.load(`400 20px ${SANS}`),document.fonts.load(`400 12px ${MONO}`),document.fonts.load(`500 12px ${MONO}`)]).then(go,go);
+const go=()=>{buildGlyphs();buildSix();force=true};
+Promise.all([document.fonts.load(`300 100px ${SERIF}`),document.fonts.load(`400 100px ${SERIF}`),document.fonts.load(`500 100px ${SERIF}`),document.fonts.load(`400 20px ${SANS}`),document.fonts.load(`400 12px ${MONO}`),document.fonts.load(`500 12px ${MONO}`)]).then(go,go);
 requestAnimationFrame(frame);
 }
 </script>
