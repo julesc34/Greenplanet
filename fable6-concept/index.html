@@ -109,14 +109,32 @@ function sample(txt,weight,outH,X,Y,Z,Ed,zi,ze,seed){
   const sc=outH/hh,r=rng(seed);
   for(let i=0;i<N;i++){const e=r()<.34,L=e?edg:inn,k=Math.floor(r()*L.length/2)*2;X[i]=(L[k]-cw/2+r()-.5)*sc;Y[i]=(L[k+1]-ch/2+r()-.5)*sc;if(Z)Z[i]=(r()-.5)*(e?ze:zi);Ed[i]=e?1:0}
 }
-function buildGlyphs(){sample('6',400,640,SX,SY,SZ,SE,70,40,5);sample('Fable',300,290,FX,FY,null,FE,0,0,9)}
+function buildGlyphs(){sample('Fable',300,290,FX,FY,null,FE,0,0,9)}
 buildGlyphs();
+/* the 6 is a calligraphic stroke, so it can be written in order */
+const SS=new Float32Array(N),RA=new Float32Array(N),C6=[],L6=[];
+{const n=900,R=170,Rt=520;let L=0;
+  for(let k=0;k<=n;k++){const d=-70-465*k/n,th=d*Math.PI/180,u=cl((d+215)/145),rr=R+(Rt-R)*u**1.6,x=Math.cos(th)*rr*.94,y=150+Math.sin(th)*rr;
+    if(k)L+=Math.hypot(x-C6[C6.length-3],y-C6[C6.length-2]);C6.push(x,y,th);L6.push(L)}
+  for(let k=0;k<=n;k++)L6[k]/=L}
+function c6(s){s=cl(s);let lo=0,hi=L6.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(L6[m]<s)lo=m;else hi=m}
+  const f=(s-L6[lo])/Math.max(1e-6,L6[hi]-L6[lo]),x=lerp(C6[lo*3],C6[hi*3],f),y=lerp(C6[lo*3+1],C6[hi*3+1],f),dx=C6[hi*3]-C6[lo*3],dy=C6[hi*3+1]-C6[lo*3+1],l=Math.hypot(dx,dy)||1;
+  return[x,y,-dy/l,dx/l,lerp(C6[lo*3+2],C6[hi*3+2],f)]}
+const w6=(s,th)=>(7+54*Math.abs(Math.cos(th))**1.6)*Math.min(1,.45+s*8);
+const PEN0=82.5,PEN1=84.45,PINV=v=>{let lo=0,hi=1;for(let k=0;k<20;k++){const m=(lo+hi)/2;(E.io(m)*.3+m*.7<v)?lo=m:hi=m}return lo},PEN=t=>{const u=seg(t,PEN0,PEN1);return E.io(u)*.3+u*.7};
+function buildSix(){const r=rng(5),[bx0,by0,nx0,ny0]=c6(.004);const ball=[bx0,by0];
+  for(let i=0;i<N;i++){let x,y,s,e;
+    if(r()<.06){const an=r()*6.2832,rd=Math.sqrt(r())*21;x=ball[0]+Math.cos(an)*rd;y=ball[1]+Math.sin(an)*rd;s=0;e=r()<.55}
+    else{for(;;){s=r();const c=c6(s),w=w6(s,c[4]);if(r()*57<w){const v=r()-.5;x=c[0]+c[2]*v*w;y=c[1]+c[3]*v*w;e=Math.abs(v)>.38;break}}}
+    SX[i]=x;SY[i]=y+5;SZ[i]=(r()-.5)*(e?36:56);SE[i]=e?1:0;SS[i]=s;RA[i]=Math.atan2(y+5,x)+(r()-.5)*.35}
+}
+buildSix();
 
 /* ================= visualizations (one position per particle, as a function of time) ================= */
 const o1={},o2={};
 const ctxView=t=>{const e=E.io(seg(t,19,23)),S=Math.pow(7,1-e);return{S,f:-301.5*(S-1)/6}};
 let CV=ctxView(0);
-const DROP=82,LOCK=84.75,CUT=92;
+const DROP=82,LOCK=84.6,CUT=92;
 function coreP(i,t,o){const th=R1[i]*6.2832+t*4,ph=Math.acos(2*R2[i]-1),r=13*Math.cbrt(R3[i]);o.x=Math.sin(ph)*Math.cos(th)*r;o.y=Math.cos(ph)*r;o.z=Math.sin(ph)*Math.sin(th)*r}
 const LAY={
   dot(i,t,o){
@@ -170,34 +188,40 @@ const LAY={
     o.a=(v<-.25?.22:.85)/NST*Math.max(.15,ed)*(1+qq*2);
   },
   flux(i,t,o){
-    const k=R3[i]-.5,tx=FX[i],ty=FY[i],nx=cl((tx+450)/900),dl=nx*.75+R4[i]*.2;
-    coreP(i,t,o);const sx=o.x,sy=o.y;
-    const f=seg(t,72.7+dl*1.5,74.1+dl*1.5),a=E.io(f),arc=Math.sin(Math.PI*a);
-    let X=lerp(sx,tx,a)+arc*k*420,Y=lerp(sy,ty,a)-arc*(k*260+90)+Math.sin(t*5+R2[i]*17)*1.2*a;
-    X+=Math.sin(t*6+R1[i]*20)*1.2*a;
-    const e=E.io(seg(t,77+nx*.5,78.7+nx*.3));
-    if(e>0){const r=Math.hypot(X,Y)+e*(40+R1[i]*160),t2=Math.atan2(Y,X)+e*(3+k*2)+e*(t-77)*(1.4+R2[i]);X=Math.cos(t2)*r;Y=Math.sin(t2)*r}
-    const c=E.io(seg(t,78.2+R2[i]*1.5,81.55))**1.6;
-    coreP(i,t,o);
-    const sw=c*5.5,cs=Math.cos(sw),sn=Math.sin(sw),rx=X*cs-Y*sn,ry=X*sn+Y*cs;
-    o.x=lerp(rx,o.x,c);o.y=lerp(ry,o.y,c);o.z=lerp(0,o.z,c);
-    o.s=FE[i]?1.7:1.5;
-    const base=FE[i]?.5:.11,fl=f>0&&f<1?.09:0;
-    o.a=lerp(lerp(lerp(.02,base,a)+fl,.3,e),.02,c*c*c);o.c=lerp(lerp(.6,FE[i]?.05:.85,a),.6,Math.max(e*.6,c));
+    const tx=FX[i],ty=FY[i],base=FE[i]?.5:.11;
+    /* a 3D dust cloud condenses into the word, as the camera pulls focus */
+    const cx=(R1[i]-.5)*2000,cy=(R2[i]-.5)*1050,cz=-420+R3[i]*2600-(t-71.6)*70;
+    const f=seg(t,72.3+R4[i]*1.5,74.9+R4[i]*1.5),a=1-(1-f)**4;
+    let X=lerp(cx,tx,a),Y=lerp(cy,ty,a),Z=lerp(cz,0,a);
+    const br=1+.025*E.io(seg(t,74.5,77.4));X*=br;Y*=br;
+    /* then the letters drain into a whirlpool for the drop */
+    const c=seg(t,77.3+R2[i]*.9,81.55),cc=c*c*(3-2*c),w=Math.pow(cc,1.7);
+    if(w>0){const r0=Math.hypot(X,Y),a0=Math.atan2(Y,X),r=r0*(1-w),an=a0+w*(6+4*(1-Math.min(1,r0/600)));X=Math.cos(an)*r;Y=Math.sin(an)*r*.9;Z*=1-w}
+    coreP(i,t,o);const k=Math.pow(cc,6);
+    o.x=lerp(X,o.x,k);o.y=lerp(Y,o.y,k);o.z=lerp(Z,o.z,k);
+    const bl=Math.abs(Z)/320,fi=E.io(seg(t,71.6,72.8));
+    o.s=(FE[i]?1.7:1.5)*(1+bl*1.4);
+    o.a=lerp(lerp(.2,base,a)/(1+bl*bl*1.6)*fi,lerp(.24,.03,k),Math.min(1,w*2.5));
+    o.c=lerp(lerp(.55,FE[i]?.05:.85,a),.7,Math.min(1,w*1.5));
   },
   six(i,t,o){
     coreP(i,t,o);if(t<DROP){o.s=1.4;o.a=.02;o.c=.6;return}
     const cx=o.x,cy=o.y,cz=o.z;
-    const ry=.55*(1-E.so(seg(t,84,88)))+.07*Math.sin((t-DROP)*.55),cs=Math.cos(ry),sn=Math.sin(ry);
-    const sl=-330*E.io(seg(t,86,88)),TX=SX[i]*cs-SZ[i]*sn+sl,TY=SY[i]+6*Math.sin(t*.8+SX[i]*.01),TZ=SX[i]*sn+SZ[i]*cs;
-    const b=E.o(seg(t,DROP,DROP+.7)),t2=R1[i]*6.2832,p2=Math.acos(2*R2[i]-1),rad=300+R3[i]*R3[i]*90;
-    const bx=lerp(cx,Math.cos(t2)*rad,b),by=lerp(cy,Math.sin(t2)*rad*.96,b),bz=lerp(cz,(R2[i]-.5)*50,b);
-    const ord=mod(Math.atan2(SY[i]+60,SX[i])/6.2832+.3,1)*.8+R4[i]*.2,st=82.35+ord*1.25,f=seg(t,st,st+1.15),e=1-(1-f)**4,k=1-e;
-    const ph=e*2.4,c2=Math.cos(ph),s2=Math.sin(ph),Ox=bx-TX,Oy=by-TY;
-    o.x=TX+(Ox*c2-Oy*s2)*k;o.y=TY+(Ox*s2+Oy*c2)*k;o.z=TZ+(bz-TZ)*k;
-    const glint=Math.exp(-(((t-st-.95)/.13)**2)),sh=.78+.22*Math.sin(t*2.2+R1[i]*40);
-    const base=(SE[i]?.55:.13)*sh;
-    o.s=SE[i]?1.7:1.5;o.a=(f>0?lerp(.06,base,e):.06)+.45*glint*(SE[i]?1:.4);o.c=lerp(.55,SE[i]?.06:.9,e)*(1-glint*.6);
+    const ry=.22*(1-E.so(seg(t,LOCK,88)))+.07*Math.sin((t-DROP)*.55),cs=Math.cos(ry),sn=Math.sin(ry);
+    const sl=-330*E.io(seg(t,86,88)),TX=SX[i]*cs-SZ[i]*sn+sl,TY=SY[i]+5*Math.sin(t*.8+SX[i]*.01),TZ=SX[i]*sn+SZ[i]*cs;
+    /* the drop throws every particle onto a ring around the frame */
+    const b=E.o(seg(t,DROP,DROP+.6)),ph=RA[i],rr=1+R3[i]*R3[i]*.16;
+    const bx=lerp(cx,Math.cos(ph)*600*rr,b),by=lerp(cy,Math.sin(ph)*410*rr,b),bz=lerp(cz,(R2[i]-.5)*40,b);
+    /* a pen of light writes the 6 in one stroke; the ring feeds it as it goes */
+    const sh=PEN(t);
+    if(i<900&&t<PEN1+.35){const c=c6(sh),j=E.io(seg(t,PEN1,PEN1+.35));
+      const px=c[0]+(R1[i]-.5)*9,py=c[1]+5+(R2[i]-.5)*9;o.x=lerp(lerp(bx,px,E.o(seg(t,PEN0-.4,PEN0))),TX,j);o.y=lerp(lerp(by,py,E.o(seg(t,PEN0-.4,PEN0))),TY,j);o.z=lerp(bz,TZ,j);
+      o.s=1.8;o.a=lerp(.3,SE[i]?.55:.13,j);o.c=.2;return}
+    const st=PEN0+PINV(SS[i])*(PEN1-PEN0),f=seg(t,st-.55,st),e=1-(1-f)**3,k=1-e,bend=Math.sin(Math.PI*e)*(R4[i]-.5)*90;
+    const dx=TX-bx,dy=TY-by,dl=Math.hypot(dx,dy)||1;
+    o.x=lerp(bx,TX,e)-dy/dl*bend;o.y=lerp(by,TY,e)+dx/dl*bend;o.z=lerp(bz,TZ,e);
+    const glint=Math.exp(-(((t-st)/.1)**2)),shm=.8+.2*Math.sin(t*2.2+R1[i]*40),fin=(SE[i]?.55:.13)*shm;
+    o.s=SE[i]?1.7:1.5;o.a=(f>0?lerp(.07,fin,e):.05)+.5*glint*(SE[i]?1:.5);o.c=lerp(.5,SE[i]?.06:.9,e)*(1-glint*.7);
   }
 };
 /* transitions: particles always travel from one figure to the next */
@@ -346,12 +370,12 @@ function render2D(t){
     ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
     const a=1-E.io(seg(t,95.8,97.6));if(a<=0)return;
     const s=132;ctx.save();ctx.globalAlpha=a;ctx.translate(800-s/2,450-s/2);ctx.scale(s/24,s/24);ctx.fillStyle=IV;ctx.fill(new Path2D(ANTHROPIC_PATH));ctx.restore();
-    ctx.globalAlpha=a*.4*E.io(seg(t,93,94));ctx.font=sans(13);ctx.textAlign='center';ctx.fillStyle=MU;ctx.fillText('Unofficial fan concept',800,850);ctx.globalAlpha=1;return;
+    return;
   }
   /* frame overlay */
   const ha=Math.min(E.io(seg(t,1,2.6)),1-E.io(seg(t,70.8,71.8)));
   if(ha>0){
-    label('CLAUDE FABLE 6',64,64,ha*.9,IV);
+    
     const ci=CH.findIndex(c=>t>=c[0]&&t<c[1]);
     CH.forEach((c,k)=>{const x=64+k*64,p=seg(t,c[0],c[1]);ctx.globalAlpha=ha;ctx.fillStyle='rgba(250,249,245,.16)';ctx.fillRect(x,H-62,52,2);if(p>0){ctx.fillStyle=k===ci?CL:'rgba(250,249,245,.55)';ctx.fillRect(x,H-62,52*p,2)}ctx.globalAlpha=1});
     if(ci>=0){const c=CH[ci];label(`0${ci+1} / 05   ${c[2].toUpperCase()}`,W-64,H-56,ha*fin(t,c[0],c[1],.4),IV,'right')}
@@ -459,9 +483,9 @@ const I={
   blip:(at,f,p)=>{const g=AC.createGain();out(g,.35);osc('sine',f,at,.07,.08*p,.002,null,g)},
   bell:(at,f,p,d=2.6)=>{const g=AC.createGain();out(g,.6);osc('sine',f,at,d,p,.002,null,g);osc('sine',f*2.01,at,d*.5,p*.3,.002,null,g);osc('sine',f*3.98,at,d*.22,p*.12,.002,null,g)},
   piano:(at,f,p0)=>{const p=p0*1.8;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(2800,at);lp.frequency.exponentialRampToValueAtTime(600,at+2.4);out(lp,.55);osc('triangle',f,at,3.4,p,.004,null,lp);osc('sine',f*2,at,1.4,p*.3,.004,null,lp);osc('sine',f/2,at,2.4,p*.4,.004,null,lp)},
-  swell:(at,d,p,f0=500,f1=6000)=>{const b=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();b.buffer=noise;b.loop=true;fl.type='bandpass';fl.Q.value=.9;fl.frequency.setValueAtTime(f0,at);fl.frequency.exponentialRampToValueAtTime(f1,at+d);g.gain.setValueAtTime(.0001,at);g.gain.exponentialRampToValueAtTime(p,at+d);g.gain.linearRampToValueAtTime(0,at+d+.03);b.connect(fl);fl.connect(g);out(g,.4);b.start(at);b.stop(at+d+.06)},
-  crash:(at,p,d=2.4)=>nz(at,d,.16*p,'highpass',4000,7000,.5,.002,.5),
-  boom:(at,p,d=2.8)=>{const g=AC.createGain();out(g,.3);osc('sine',90,at,d,.6*p,.003,30,g);nz(at,d*.8,.22*p,'lowpass',4000,90,.6,.002,.5)},
+  swell:()=>{},
+  crash:()=>{},
+  boom:(at,p,d=2.8)=>{const g=AC.createGain();out(g,.3);osc('sine',90,at,d,.6*p,.003,30,g)},
   braam:(at,root,p,dur=2)=>{const ws=AC.createWaveShaper();ws.curve=shaper;const lp=AC.createBiquadFilter(),g=AC.createGain();lp.type='lowpass';lp.Q.value=1.5;lp.frequency.setValueAtTime(200,at);lp.frequency.exponentialRampToValueAtTime(1800,at+.15);lp.frequency.exponentialRampToValueAtTime(300,at+dur);
     env(g,at,.02,.26*p,dur);ws.connect(lp);lp.connect(g);out(g,.4);[1,1.004,1.5,2,2.997].forEach(m=>{const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=root*m;o.connect(ws);o.start(at);o.stop(at+dur+.05)})},
   stab:(at,p,dur,ch=PROG[0])=>{ch.n.concat([ch.n[0]*2,ch.b*2]).forEach(f=>{const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(5000,at);lp.frequency.exponentialRampToValueAtTime(400,at+dur);out(lp,.6);[-10,0,10].forEach(d=>osc('sawtooth',f,at,dur,.028*p,.008,null,lp,d))})}
