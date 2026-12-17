@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Claude Fable 6, concept</title>
-<meta name="claude:search" content="Concept de trailer non officiel pour un modèle fictif, Claude Fable 6. En 98 secondes, cinq ruptures techniques spéculatives sont visualisées par 40 000 particules : 100 millions de tokens de contexte, 4 096 pistes de raisonnement en parallèle, 31 jours d'autonomie, 3 000 tokens par seconde et 40 ms de latence en voix et vidéo. Les particules forment ensuite un 6 géant, avant une coupe sèche sur Anthropic.">
+<meta name="claude:search" content="Unofficial concept trailer for a fictional model, Claude Fable 6. In 98 seconds, 40,000 particles visualize five speculative breakthroughs: 100 million tokens of context, 4,096 parallel lines of reasoning, 31 days of autonomy, 3,000 tokens per second and 40 ms of voice and video latency. The particles then form a giant 6, before a hard cut to Anthropic.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,300;8..60,400&display=swap" rel="stylesheet">
@@ -43,25 +43,25 @@ button:focus-visible,.track:focus-visible{outline:2px solid var(--ac);outline-of
 <body>
 <div class="wrap">
 <h1>Claude Fable 6, concept</h1>
-<p class="lead">Cinq ruptures techniques imaginaires, chacune montrée par 40 000 particules qui forment une vraie visualisation, puis un 6 géant. 98 secondes, à regarder avec le son.</p>
+<p class="lead">Five imagined technical breakthroughs, each shown by 40,000 particles forming a real visualization, then a giant 6. 98 seconds, best watched with sound.</p>
 
 <div class="stage" id="stage">
   <div class="frame">
     <canvas id="gl" aria-hidden="true"></canvas>
-    <canvas id="cv" aria-label="Concept de trailer pour Claude Fable 6"></canvas>
-    <div class="err" id="err">Ce navigateur ne prend pas en charge WebGL 2, nécessaire pour ce trailer.</div>
+    <canvas id="cv" aria-label="Concept trailer for Claude Fable 6"></canvas>
+    <div class="err" id="err">This browser does not support WebGL 2, which this trailer needs.</div>
   </div>
-  <button class="big" id="big"><svg viewBox="0 0 12 14"><path d="M1 0l11 7-11 7z" fill="currentColor"/></svg>Lancer, avec le son</button>
+  <button class="big" id="big"><svg viewBox="0 0 12 14"><path d="M1 0l11 7-11 7z" fill="currentColor"/></svg>Play, with sound</button>
 </div>
 
 <div class="bar">
-  <button class="ib" id="pp" aria-label="Lire"></button>
+  <button class="ib" id="pp" aria-label="Play"></button>
   <span id="tc">00:00.0 / 01:38</span>
   <div class="track" id="track" tabindex="0" role="slider" aria-label="Timeline" aria-valuemin="0" aria-valuemax="98"><i></i><b id="fill"></b><s id="head"></s></div>
-  <button class="tb" id="snd" aria-pressed="true">Son</button>
-  <button class="tb" id="fs">Plein écran</button>
+  <button class="tb" id="snd" aria-pressed="true">Sound</button>
+  <button class="tb" id="fs">Fullscreen</button>
 </div>
-<p class="note">Concept de fan, non officiel. Claude Fable 6, ses caractéristiques et la date du 21 juin 2027 sont entièrement spéculatifs. Le logo d'Anthropic est une marque d'Anthropic. Espace : lecture/pause · ← → : une seconde.</p>
+<p class="note">Unofficial fan concept. Claude Fable 6, its capabilities and the June 21, 2027 date are entirely speculative. The Anthropic logo is a trademark of Anthropic. Space: play/pause · ← →: one second.</p>
 </div>
 
 <script>
@@ -77,23 +77,23 @@ const mod=(a,b)=>((a%b)+b)%b;
 const E={o:t=>t>=1?1:1-2**(-10*t),i:t=>t*t*t,io:t=>{t=cl(t);return t<.5?4*t*t*t:1-((-2*t+2)**3)/2},so:t=>1-(1-t)**3};
 const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let r=Math.imul(s^s>>>15,1|s);r=r+Math.imul(r^r>>>7,61|r)^r;return((r^r>>>14)>>>0)/4294967296};
 function kf(t,K){if(t<=K[0][0])return K[0][1];for(let i=1;i<K.length;i++)if(t<=K[i][0]){const[a,va]=K[i-1],[b,vb]=K[i];return lerp(va,vb,E.io((t-a)/(b-a)))}return K[K.length-1][1]}
-const fr=n=>Math.round(n).toLocaleString('fr-FR');
+const fr=n=>Math.round(n).toLocaleString('en-US');
 
-/* ================= particules : constantes par particule ================= */
+/* ================= particles: per-particle constants ================= */
 const R1=new Float32Array(N),R2=new Float32Array(N),R3=new Float32Array(N),R4=new Float32Array(N);
 {const r=rng(7);for(let i=0;i<N;i++){R1[i]=r();R2[i]=r();R3[i]=r();R4[i]=r()}}
-/* arbre : 4 096 pistes, une seule gagnante */
+/* tree: 4,096 paths, a single winner */
 const NL=4096,WIN=0b100101101001,KILL=new Float32Array(NL);
 {const r=rng(11);for(let l=0;l<NL;l++)KILL[l]=l===WIN?1e9:31+4*Math.pow(r(),.75)}
 const KS=Array.from(KILL).filter(x=>x<1e8).sort((a,b)=>a-b);
 const alive=t=>{let lo=0,hi=KS.length;while(lo<hi){const m=(lo+hi)>>1;if(KS[m]<t)lo=m+1;else hi=m}return NL-lo};
 const TX0=-150,TX1=630,TS=150;
 function treeY(L,u){let y=0;const lv=u*12;for(let l=0;l<12;l++){const k=lv-l;if(k<=0)break;const s=k>=1?1:k*k*(3-2*k);y+=(((L>>(11-l))&1)?1:-1)*TS/(1<<l)*s}return y}
-/* toile d'interférences : grille hexagonale */
+/* interference field: hexagonal grid */
 const WG=[];for(let r=0,y=-322;y<=322;r++,y+=13.86)for(let x=-90;x<=700;x+=16)WG.push(x+(r%2?8:0),y);
 const NG=WG.length/2,NST=Math.ceil(N/NG),WC=300;
 const wsrc=t=>{const a=(t-60)*1.1;return[WC+Math.cos(a)*170,Math.sin(a)*120,WC-Math.cos(a)*170,-Math.sin(a)*120]};
-/* glyphes échantillonnés : le mot « Fable » et le 6 */
+/* sampled glyphs: the word “Fable” and the 6 */
 const SX=new Float32Array(N),SY=new Float32Array(N),SZ=new Float32Array(N),SE=new Uint8Array(N);
 const FX=new Float32Array(N),FY=new Float32Array(N),FE=new Uint8Array(N);
 function sample(txt,weight,outH,X,Y,Z,Ed,zi,ze,seed){
@@ -112,7 +112,7 @@ function sample(txt,weight,outH,X,Y,Z,Ed,zi,ze,seed){
 function buildGlyphs(){sample('6',400,640,SX,SY,SZ,SE,70,40,5);sample('Fable',300,290,FX,FY,null,FE,0,0,9)}
 buildGlyphs();
 
-/* ================= les visualisations (une position par particule, fonction du temps) ================= */
+/* ================= visualizations (one position per particle, as a function of time) ================= */
 const o1={},o2={};
 const ctxView=t=>{const e=E.io(seg(t,19,23)),S=Math.pow(7,1-e);return{S,f:-301.5*(S-1)/6}};
 let CV=ctxView(0);
@@ -200,7 +200,7 @@ const LAY={
     o.s=SE[i]?1.7:1.5;o.a=(f>0?lerp(.06,base,e):.06)+.45*glint*(SE[i]?1:.4);o.c=lerp(.55,SE[i]?.06:.9,e)*(1-glint*.6);
   }
 };
-/* enchaînements : les particules voyagent toujours d'une figure à l'autre */
+/* transitions: particles always travel from one figure to the next */
 const TR=[
   {a:8.5,b:10.6,to:'five',ord:'x',arc:.22},
   {a:14,b:16.9,to:'ctx',ord:'x',arc:.18},
@@ -234,7 +234,7 @@ function simulate(t,dst){
 }
 const proj=(x,y,z=0)=>{const p=FOC/(FOC+z);return[800+x*p,450+y*p]};
 
-/* ================= WebGL : particules étirées par le flou de mouvement ================= */
+/* ================= WebGL: particles stretched by motion blur ================= */
 const glc=document.getElementById('gl'),gl=glc.getContext('webgl2',{antialias:false,alpha:false});
 const okGL=!!gl;if(!okGL)document.getElementById('err').style.display='grid';
 const QV=`#version 300 es
@@ -314,7 +314,7 @@ function renderGL(t){
   quad(c,null,glc.width,glc.height);
 }
 
-/* ================= typographie et graphismes nets (canvas 2D au-dessus) ================= */
+/* ================= typography and crisp graphics (2D canvas on top) ================= */
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
 function line(txt,x,y,size,font,col,t,a,b,k=0,al='left',ls=0){
   const p=E.o(seg(t,a+k*.07,a+k*.07+.9)),qx=E.i(seg(t,b-.42+k*.04,b+k*.04));if(p<=0||qx>=1)return;
@@ -330,8 +330,8 @@ function brackets(x,y,w,h,a,len=14){if(a<=0)return;ctx.globalAlpha=a;ctx.strokeS
   [[x,y,1,1],[x+w,y,-1,1],[x,y+h,1,-1],[x+w,y+h,-1,-1]].forEach(([px,py,sx,sy])=>{ctx.moveTo(px,py+sy*len);ctx.lineTo(px,py);ctx.lineTo(px+sx*len,py)});ctx.stroke();ctx.globalAlpha=1}
 function ring(x,y,r,a,col,w=1.2){if(a<=0)return;ctx.globalAlpha=a;ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.stroke();ctx.globalAlpha=1}
 
-const CH=[[14,26,'Contexte'],[26,38,'Raisonnement'],[38,50,'Autonomie'],[50,60,'Vitesse'],[60,71.6,'Perception']];
-const SPECS=[['100 M','tokens de contexte'],['4 096','pistes de raisonnement'],['31 jours','de travail autonome'],['3 000','tokens par seconde'],['40 ms','de latence, voix et vidéo']];
+const CH=[[14,26,'Context'],[26,38,'Reasoning'],[38,50,'Autonomy'],[50,60,'Speed'],[60,71.6,'Perception']];
+const SPECS=[['100M','tokens of context'],['4,096','lines of reasoning'],['31 days','of autonomous work'],['3,000','tokens per second'],['40 ms','latency, voice and video']];
 function chapterText(t,n,a,b,big,unit,body){
   const X=104;
   line(`0${n} — ${CH[n-1][2].toUpperCase()}`,X,300,14,mono(14,500),CL,t,a,b,0,'left',2);
@@ -346,9 +346,9 @@ function render2D(t){
     ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
     const a=1-E.io(seg(t,95.8,97.6));if(a<=0)return;
     const s=132;ctx.save();ctx.globalAlpha=a;ctx.translate(800-s/2,450-s/2);ctx.scale(s/24,s/24);ctx.fillStyle=IV;ctx.fill(new Path2D(ANTHROPIC_PATH));ctx.restore();
-    ctx.globalAlpha=a*.4*E.io(seg(t,93,94));ctx.font=sans(13);ctx.textAlign='center';ctx.fillStyle=MU;ctx.fillText('Concept de fan, non officiel',800,850);ctx.globalAlpha=1;return;
+    ctx.globalAlpha=a*.4*E.io(seg(t,93,94));ctx.font=sans(13);ctx.textAlign='center';ctx.fillStyle=MU;ctx.fillText('Unofficial fan concept',800,850);ctx.globalAlpha=1;return;
   }
-  /* habillage */
+  /* frame overlay */
   const ha=Math.min(E.io(seg(t,1,2.6)),1-E.io(seg(t,70.8,71.8)));
   if(ha>0){
     label('CLAUDE FABLE 6',64,64,ha*.9,IV);
@@ -356,71 +356,71 @@ function render2D(t){
     CH.forEach((c,k)=>{const x=64+k*64,p=seg(t,c[0],c[1]);ctx.globalAlpha=ha;ctx.fillStyle='rgba(250,249,245,.16)';ctx.fillRect(x,H-62,52,2);if(p>0){ctx.fillStyle=k===ci?CL:'rgba(250,249,245,.55)';ctx.fillRect(x,H-62,52*p,2)}ctx.globalAlpha=1});
     if(ci>=0){const c=CH[ci];label(`0${ci+1} / 05   ${c[2].toUpperCase()}`,W-64,H-56,ha*fin(t,c[0],c[1],.4),IV,'right')}
   }
-  /* ouverture */
-  line('Cinq limites ont toujours défini l’intelligence artificielle.',800,262,46,serif(46,300),IV,t,2,11.4,0,'center',-.5);
-  line('Fable 6 les repousse toutes.',800,262,46,serif(46,300),IV,t,11.8,14.2,0,'center',-.5);
+  /* opening */
+  line('Five limits have always defined artificial intelligence.',800,262,46,serif(46,300),IV,t,2,11.4,0,'center',-.5);
+  line('Fable 6 breaks through every one.',800,262,46,serif(46,300),IV,t,11.8,14.2,0,'center',-.5);
   CH.forEach(([,,s],k)=>{const x=800-480+k*240,a=fin(t,9.4+k*.16,14.4,.6);
     if(a<=0)return;
     label(`0${k+1}`,x,500,a,CL,'center');ctx.globalAlpha=a;ctx.font=sans(17);ctx.textAlign='center';ctx.fillStyle=IV;ctx.fillText(s,x,528);
     ctx.globalAlpha=a*.35;ctx.strokeStyle=IV;ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,450,30,-Math.PI/2,-Math.PI/2+Math.PI*2*E.io(seg(t,9.4+k*.16,10.6+k*.16)));ctx.stroke();ctx.globalAlpha=1});
 
-  /* 01 contexte */
+  /* 01 context */
   const cnt=1+99*E.io(seg(t,19.3,22.8));
-  chapterText(t,1,14.6,25.6,`${Math.round(cnt)} M`,'tokens de contexte',['Une base de code entière, son historique,','sa documentation : lus d’un seul tenant.']);
+  chapterText(t,1,14.6,25.6,`${Math.round(cnt)}M`,'tokens of context',['An entire codebase, its history','and its documentation, read in a single pass.']);
   if(t>14&&t<26){
     const S=CV.S,bx=(-330-CV.f)*S+300,by=(-330-CV.f)*S,sz=57*S,[sx,sy]=proj(bx,by);
-    const a0=fin(t,16.4,19.4,.5);brackets(sx-10,sy-10,sz+20,sz+20,a0);label('1 M TOKENS · GÉNÉRATION ACTUELLE',sx-10,sy-26,a0,IV);
-    label('1 POINT = 2 500 TOKENS',sx-10,sy+sz+38,a0*.8,MU);
+    const a0=fin(t,16.4,19.4,.5);brackets(sx-10,sy-10,sz+20,sz+20,a0);label('1M TOKENS · CURRENT GENERATION',sx-10,sy-26,a0,IV);
+    label('1 DOT = 2,500 TOKENS',sx-10,sy+sz+38,a0*.8,MU);
     const a1=fin(t,23.2,25.7,.5),[gx,gy]=proj(-30,-330);brackets(gx-14,gy-14,663+28,663+28,a1,18);
-    label('100 M TOKENS · FABLE 6',gx-14,gy-30,a1,IV);label('×100',gx+663+14,gy-30,a1,CL,'right');
+    label('100M TOKENS · FABLE 6',gx-14,gy-30,a1,IV);label('×100',gx+663+14,gy-30,a1,CL,'right');
     label(fr(cnt*1e6),gx-14,gy+663+44,fin(t,19.2,25.7,.4)*.9,MU);
   }
-  /* 02 raisonnement */
-  chapterText(t,2,26.6,37.6,'4 096','pistes de raisonnement en parallèle',['Chaque hypothèse est explorée puis vérifiée.','Seule celle qui résiste devient la réponse.']);
+  /* 02 reasoning */
+  chapterText(t,2,26.6,37.6,'4,096','parallel lines of reasoning',['Every hypothesis is explored, then verified.','Only the one that holds becomes the answer.']);
   if(t>26&&t<38){
     const [rx,ry]=proj(TX0,0),a=fin(t,28.6,37.6,.5);
     label('QUESTION',rx-18,ry+4,a,IV,'right');
-    const al=alive(t);label(`PISTES ACTIVES   ${fr(al)}`,800+TX0,450+360,a,al===1?CL:MU);
+    const al=alive(t);label(`ACTIVE PATHS   ${fr(al)}`,800+TX0,450+360,a,al===1?CL:MU);
     const [wx,wy]=proj(TX1,treeY(WIN,1)),w=fin(t,35,37.6,.4);
-    ring(wx,wy,8+4*E.o(seg(t,35,35.8)),w,CL,1.4);label('RÉPONSE VÉRIFIÉE',wx,wy-26,w,CL,'right');
+    ring(wx,wy,8+4*E.o(seg(t,35,35.8)),w,CL,1.4);label('VERIFIED ANSWER',wx,wy-26,w,CL,'right');
   }
-  /* 03 autonomie */
+  /* 03 autonomy */
   const dn=Math.min(31,Math.floor(seg(t,40.5,48.25)*31)+(t>=40.5?1:0)),tasks=Math.round(12480*E.io(seg(t,40.5,48.6)));
-  chapterText(t,3,38.6,49.6,'31 jours','de travail autonome, sans interruption',[`${fr(12480)} tâches planifiées, exécutées et vérifiées,`,'sans aucune intervention humaine.']);
+  chapterText(t,3,38.6,49.6,'31 days','of continuous autonomous work',[`${fr(12480)} tasks planned, executed and verified,`,'with no human intervention.']);
   if(t>38&&t<50){
     const a=fin(t,40,49.6,.5);
-    ['L','M','M','J','V','S','D'].forEach((d,c)=>label(d,800+300+(c-3)*96,450-2*96+14-62,a*.8,MU,'center'));
+    ['M','T','W','T','F','S','S'].forEach((d,c)=>label(d,800+300+(c-3)*96,450-2*96+14-62,a*.8,MU,'center'));
     for(let d=0;d<31;d++){const idx=d+1,c=idx%7,r=(idx/7)|0,ds=40.5+d*.25,done=t>ds+.7;
       label(String(d+1),800+300+(c-3)*96,450+(r-2)*96+14+5,a*(done?.95:.4),done?IV:MU,'center',12)}
-    label(`JOUR ${String(Math.max(dn,1)).padStart(2,'0')} / 31     ${fr(tasks)} TÂCHES`,800+300-336,450+3*96+14+18,a,dn>=31?CL:MU);
+    label(`DAY ${String(Math.max(dn,1)).padStart(2,'0')} / 31     ${fr(tasks)} TASKS`,800+300-336,450+3*96+14+18,a,dn>=31?CL:MU);
   }
-  /* 04 vitesse */
-  chapterText(t,4,50.6,59.6,'3 000','tokens par seconde',['Un roman entier, écrit','en moins d’une minute.']);
+  /* 04 speed */
+  chapterText(t,4,50.6,59.6,'3,000','tokens per second',['An entire novel, written','in under a minute.']);
   if(t>50&&t<60){
     const a=fin(t,51.6,59.6,.5);
-    label('GÉNÉRATION PRÉCÉDENTE · 190 TOKENS/S',800-140,450-110-24,a,MU);
-    label('FABLE 6 · 3 000 TOKENS/S',800-140,450+88-40,a,CL);
+    label('PREVIOUS GENERATION · 190 TOKENS/S',800-140,450-110-24,a,MU);
+    label('FABLE 6 · 3,000 TOKENS/S',800-140,450+88-40,a,CL);
   }
-  /* 05 perception : la toile d'interférences */
-  chapterText(t,5,60.6,71,'40 ms','de latence, en voix et en vidéo',['Voit, écoute et répond en temps réel,','comme dans une vraie conversation.']);
+  /* 05 perception: the interference field */
+  chapterText(t,5,60.6,71,'40 ms','of latency, in voice and video',['Sees, listens and responds in real time,','like a real conversation.']);
   if(t>60&&t<71.6){
     const a=fin(t,62.6,70.6,.5),[ax,ay,bx,by]=wsrc(t);
-    [[ax,ay,'VOIX'],[bx,by,'VIDÉO']].forEach(([x,y,s])=>{ring(800+x,450+y,10,a*.9,IV,1.2);ring(800+x,450+y,10+18*mod(t*1.25,1),a*.5*(1-mod(t*1.25,1)),IV,1);label(s,800+x+18,450+y-14,a,IV)});
+    [[ax,ay,'VOICE'],[bx,by,'VIDEO']].forEach(([x,y,s])=>{ring(800+x,450+y,10,a*.9,IV,1.2);ring(800+x,450+y,10+18*mod(t*1.25,1),a*.5*(1-mod(t*1.25,1)),IV,1);label(s,800+x+18,450+y-14,a,IV)});
     const ms=Math.round(40+6*Math.sin(t*3.1)*Math.sin(t*1.7));
-    label(`LATENCE   ${ms} MS     2 FLUX EN TEMPS RÉEL`,800-90,450+360,a,MU);
+    label(`LATENCY   ${ms} MS     2 REAL-TIME STREAMS`,800-90,450+360,a,MU);
   }
-  /* final : le 6, son onde de choc et sa fiche */
+  /* finale: the 6, its shockwave and its spec sheet */
   if(t>LOCK-.05&&t<LOCK+1.4){const k=E.so(seg(t,LOCK,LOCK+1.3));ring(800,450-20,60+640*k,(1-k)*.8,CL,2);ring(800,450-20,40+420*k,(1-k)*.4,IV,1)}
   if(t>86){
     const X=840;
     line('Claude Fable 6',X,310,64,serif(64,300),IV,t,87,99,0,'left',-1);
     hair(X,348,X+540,348,E.io(seg(t,87.4,88.6)));
     SPECS.forEach(([n,s],k)=>{line(n,X,404+k*48,30,serif(30,300),IV,t,87.7+k*.12,99,0);line(s,X+170,404+k*48,30,sans(18),MU,t,87.76+k*.12,99,0)});
-    line('21 · 06 · 2027',X,680,16,mono(16,500),CL,t,88.9,99,0,'left',3);
+    line('06 · 21 · 2027',X,680,16,mono(16,500),CL,t,88.9,99,0,'left',3);
   }
 }
 
-/* ================= musique : synthèse, 120 BPM, ré mineur ================= */
+/* ================= music: synthesized, 120 BPM, D minor ================= */
 let AC=null,bus=null,wet=null,noise=null,sound=true,CONT=null,evPtr=0,shaper=null;
 const PROG=[{b:73.42,n:[293.66,349.23,440]},{b:58.27,n:[233.08,293.66,349.23]},{b:87.31,n:[349.23,440,523.25]},{b:65.41,n:[261.63,329.63,392]}];
 const chordAt=t=>PROG[Math.floor(Math.max(0,t)/2)%4];
@@ -471,27 +471,27 @@ const EVS=[],add=(t,f)=>EVS.push([t,f]),gap=x=>x>=GAPA&&x<DROP,brk=x=>x>=72&&x<7
 const ARP=[0,2,1,2,0,2,1,3];
 for(let bar=0;bar<46;bar++){
   const t0=bar*2,ch=PROG[bar%4],post=t0>=DROP,build=t0>=76&&t0<DROP;
-  /* batterie */
+  /* drums */
   for(let bt=0;bt<4;bt++){const tb=t0+bt*.5;
     if(!build&&!brk(tb)&&!gap(tb)&&tb>=14&&(tb>=20||bt===0))add(tb,at=>I.kick(at,tb<20?.55:tb<38?.75:post?1:.9));
     if(!build&&!brk(tb)&&bt%2===1&&(tb>=26||post))add(tb,at=>I.clap(at,tb<38?.5:.75));
     if(tb>=20&&!brk(tb)){const sub=tb>=38?2:1;for(let s=0;s<sub;s++){const th=tb+(sub===2?s*.25:.25);if(!gap(th))add(th,at=>I.hat(at,(tb<38?.55:.8)*(sub===2&&s===0?.55:1),post&&s===1&&bt%2===1))}}
   }
-  /* basse */
+  /* bass */
   if(t0>=10&&!brk(t0)){const div=(t0>=50&&t0<72)||t0>=78&&!post?16:8;for(let e=0;e<div;e++){const tt=t0+e*2/div;if(gap(tt))continue;add(tt,at=>I.bass(at,ch.b*(e%4===3&&div===8?2:1),t0<14?.45:t0<26?.65:post?1:.85,div===16?.12:.22))}}
-  /* arpège */
+  /* arpeggio */
   if(t0>=14){for(let k=0;k<16;k++){const tt=t0+k*.125;if(gap(tt)||(t0>=40&&t0<48&&k%2)||(brk(tt)&&k%2))continue;const a=ARP[k%8],f=ch.n[a%3]*(a===3?2:1)*(t0>=50?2:1);
     const cut=brk(tt)?2600:post?5200:build?2000+(tt-76)*600:t0<26?500+t0*45:1500+(t0-26)*55;
     add(tt,at=>I.pluck(at,f,brk(tt)?.55:t0<26?.6:.85,cut))}}
-  /* piano : ouverture et pause */
+  /* piano: opening and breakdown */
   if(t0<14||brk(t0))[0,1].forEach(h=>add(t0+h,at=>I.piano(at,[ch.n[2]*2,ch.n[1]*2][h],brk(t0)?.09:.07)));
   if(post&&bar%2===1)add(t0,at=>I.braam(at,ch.b/2,.9,1.9));
   if(t0>=26&&t0<72&&bar%4===1)add(t0,at=>I.braam(at,ch.b/2,.45,1.8));
 }
-/* pré-montée : le kick revient puis se resserre jusqu'au silence */
+/* pre-drop build: the kick returns and tightens until the silence */
 for(let x=76;x<GAPA;){const v=x;add(v,at=>I.kick(at,.7+.3*seg(v,76,81.7)));x+=x<78?.5:x<80?.25:.125}
 for(let x=78;x<GAPA-.01;){const v=x;add(v,at=>I.snare(at,.25+.75*seg(v,78,81.7)));x+=x<79.5?.25:x<80.75?.125:.0625}
-/* sons calés sur l'image */
+/* sound cues synced to the picture */
 [587.33,698.46,880,1046.5,1174.66].forEach((f,k)=>add(9.4+k*.16,at=>I.bell(at,f,.07)));
 add(13.2,at=>I.swell(at,.8,.08));add(14,at=>{I.crash(at,.4);I.boom(at,.35,1.6)});
 for(let x=19.3;x<22.8;){const v=x;add(v,at=>I.blip(at,1800+1400*seg(v,19.3,22.8),.5+.5*seg(v,19.3,22.8)));x+=lerp(.18,.045,seg(x,19.3,22.8))}
@@ -549,14 +549,14 @@ function updCont(t,n0){
   s(C.shG.gain,kf(t,CK.sh)*g,.015);s(C.nzG.gain,kf(t,CK.nz)*g,.015);s(C.nzL.frequency,kf(t,CK.nzc));
 }
 function muteCont(){if(!CONT)return;const n=AC.currentTime;[CONT.pdG,CONT.drG,CONT.shG,CONT.nzG].forEach(x=>x.gain.setTargetAtTime(0,n,.02))}
-/* ================= lecteur ================= */
+/* ================= player ================= */
 const stage=document.getElementById('stage'),pb=document.getElementById('pp'),tc=document.getElementById('tc'),track=document.getElementById('track'),fill=document.getElementById('fill'),hd=document.getElementById('head'),sb=document.getElementById('snd');
 const ICO={play:'<svg viewBox="0 0 12 14"><path d="M1 0l11 7-11 7z" fill="currentColor"/></svg>',pause:'<svg viewBox="0 0 12 14"><path d="M0 0h4v14H0zM8 0h4v14H8z" fill="currentColor"/></svg>'};
 let t=89,playing=false,started=false,last=performance.now(),force=true;
 const tf=x=>{const m=Math.floor(x/60),s=x-m*60;return`${String(m).padStart(2,'0')}:${s.toFixed(1).padStart(4,'0')}`};
 function setPlay(p){
   if(p&&!started){started=true;t=0;force=true}
-  playing=p;stage.classList.toggle('on',started);pb.innerHTML=p?ICO.pause:ICO.play;pb.setAttribute('aria-label',p?'Pause':'Lire');last=performance.now();
+  playing=p;stage.classList.toggle('on',started);pb.innerHTML=p?ICO.pause:ICO.play;pb.setAttribute('aria-label',p?'Pause':'Play');last=performance.now();
   if(p){initAudio();resetEv(t);if(AC&&AC.state==='suspended')AC.resume().catch(()=>{})}else if(AC){muteCont();AC.suspend().catch(()=>{})}
 }
 function seek(x){started=true;t=mod(x,T);force=true;newBus();resetEv(t)}
@@ -594,7 +594,7 @@ document.addEventListener('keydown',e=>{
 });
 pb.innerHTML=ICO.play;
 window.__seek=x=>seek(x);
-/* export vidéo : image exacte à l'instant x, et bande-son rendue hors temps réel */
+/* video export: exact frame at time x, and soundtrack rendered offline */
 let EXP=null;
 window.__frame=(x,w,h)=>{
   if(!EXP){RO.disconnect();cv.width=w;cv.height=h;glc.width=w;glc.height=h;mkTargets();EXP=document.createElement('canvas');EXP.width=w;EXP.height=h}
