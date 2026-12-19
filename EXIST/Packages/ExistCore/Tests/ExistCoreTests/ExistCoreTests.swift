@@ -281,3 +281,43 @@ struct PhrasesTests {
                 == "Ta constellation compte une lumière. Elle est née hier, à 8 h 05.")
     }
 }
+
+@Suite("Camera")
+struct CameraTests {
+    let fit = ViewTransform(center: .zero, scale: 300, viewSize: SIMD2(390, 844))
+
+    @Test func followsTheAutomaticFramingByDefault() {
+        #expect(CameraState().effective(fit: fit, now: reference) == fit)
+    }
+
+    @Test func keepsTheUserFramingThenSlowlyReturns() {
+        var camera = CameraState()
+        camera.beginInteraction(current: fit)
+        camera.zoom(by: 3, around: SIMD2(195, 422), fit: fit)
+        camera.endInteraction(now: reference)
+        let during = camera.effective(fit: fit, now: reference.addingTimeInterval(5))
+        #expect(abs(during.scale - 900) < 1e-9)
+        let returning = camera.effective(fit: fit, now: reference.addingTimeInterval(CameraState.idleDelay + 3))
+        #expect(returning.scale < 900 && returning.scale > 300)
+        let back = camera.effective(fit: fit, now: reference.addingTimeInterval(CameraState.idleDelay + 7))
+        #expect(back == fit)
+    }
+
+    @Test func zoomIsLimited() {
+        var camera = CameraState()
+        camera.beginInteraction(current: fit)
+        camera.zoom(by: 1_000, around: SIMD2(195, 422), fit: fit)
+        #expect(camera.user!.scale <= fit.scale * CameraState.maximumZoom + 1e-9)
+        camera.zoom(by: 0.0001, around: SIMD2(195, 422), fit: fit)
+        #expect(camera.user!.scale >= fit.scale * CameraState.minimumZoom - 1e-9)
+    }
+
+    @Test func doubleTapReturnsQuickly() {
+        var camera = CameraState()
+        camera.beginInteraction(current: fit)
+        camera.pan(by: SIMD2(100, 0))
+        let current = camera.effective(fit: fit, now: reference)
+        camera.returnHome(current: current, now: reference)
+        #expect(camera.effective(fit: fit, now: reference.addingTimeInterval(1)) == fit)
+    }
+}
