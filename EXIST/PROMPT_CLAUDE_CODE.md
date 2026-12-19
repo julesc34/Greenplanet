@@ -274,7 +274,7 @@ C'est le cœur de l'app : la création doit être un **acte volontaire**, pas un
 - Icône d'app (proposition : une seule particule lumineuse sur fond noir, avec un lien très fin) et écran de lancement noir.
 
 ### Phase 5 — Optionnel
-- Son génératif ambiant à chaque naissance (une note cristalline dont la hauteur dépend du `seed` et de l'heure), session `.ambient`.
+- Son génératif ambiant **dans l'app uniquement** (le widget reste silencieux) à chaque naissance (une note cristalline dont la hauteur dépend du `seed` et de l'heure), session `.ambient`.
 - Synchronisation CloudKit (base privée).
 - Contrôle du Centre de contrôle (iOS 18+) « faire naître une lumière ».
 
