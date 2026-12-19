@@ -6,6 +6,11 @@ Une œuvre d'art numérique vivante : chaque geste volontaire fait naître une l
 
 *Rendus produits par le vrai moteur de l'app (constellations de test de 1, 50, 500 et 5 000 lumières).*
 
+## Maquette et planches (pour peaufiner avant le Mac)
+
+- **Maquette interactive** : `Maquette/index.html`, fidèle au moteur Swift (mêmes règles, même hasard). Le petit `◦` en haut à droite ouvre les réglages, à copier pour les reporter dans l'app.
+- **Planches de comparaison** : `docs/planches/` (croissance, halos, liens, couleurs, temps qui passe, widget).
+
 ---
 
 ## Où en est le projet

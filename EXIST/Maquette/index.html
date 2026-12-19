@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>EXIST — maquette</title>
+<meta name="claude:search" content="Maquette interactive d'EXIST, une œuvre d'art numérique en forme de constellation. On appuie longuement sur le fond noir pour faire naître une particule lumineuse ; les lumières se relient par des fils fins et tournent lentement. Un petit panneau de réglages permet d'ajuster halos, liens, couleurs et vitesse du temps.">
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,"SF Pro Text","Helvetica Neue",Arial,sans-serif;color:#e8e8ec}
+canvas#sky{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none}
+.whisper{position:fixed;left:0;right:0;text-align:center;font-weight:200;color:rgba(255,255,255,.55);pointer-events:none;opacity:0}
+#hint{top:50%;transform:translateY(-50%);font-size:13px;letter-spacing:.19em;transition:opacity .6s ease}
+#hint.on{opacity:1;transition:opacity 2.5s ease}
+#info{bottom:56px;font-size:11px;letter-spacing:.14em;color:rgba(255,255,255,.5);transition:opacity 2s ease}
+#info.on{opacity:1;transition:opacity 1.2s ease}
+#tuneBtn{position:fixed;top:6px;right:6px;width:44px;height:44px;border:0;background:none;color:rgba(255,255,255,.22);font-size:20px;line-height:44px;padding:0;cursor:pointer}
+#tuneBtn:focus-visible,#panel button:focus-visible,#panel input:focus-visible{outline:1px solid rgba(255,255,255,.7);outline-offset:2px}
+#panel{position:fixed;left:0;right:0;bottom:0;max-height:72vh;max-height:72dvh;overflow-y:auto;background:rgba(12,12,16,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid rgba(255,255,255,.08);padding:14px 16px 28px;font-size:14px;touch-action:pan-y;-webkit-user-select:auto;user-select:auto}
+#panel[hidden]{display:none}
+#panel .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+#panel .head b{font-weight:500;font-size:15px}
+#panel .stats{color:rgba(255,255,255,.45);font-size:12px;font-variant-numeric:tabular-nums}
+#panel h3{font-size:12px;font-weight:500;color:rgba(255,255,255,.5);margin:16px 0 6px}
+#panel .chips{display:flex;flex-wrap:wrap;gap:6px}
+#panel button{font:inherit;color:#e8e8ec;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
+#panel button.on{background:rgba(255,255,255,.85);color:#000}
+#panel .close{min-width:44px;font-size:18px;background:none;border:0}
+#panel label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;margin:10px 0}
+#panel label span:last-of-type{color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums;font-size:13px}
+#panel input[type=range]{grid-column:1/-1;width:100%;height:28px;accent-color:#fff;margin:0}
+#panel .note{color:rgba(255,255,255,.42);font-size:12px;line-height:1.5;margin:14px 0 0}
+#panel textarea{width:100%;height:120px;background:#000;color:#ccc;border:1px solid rgba(255,255,255,.15);border-radius:8px;font:12px/1.4 ui-monospace,Menlo,monospace;margin-top:8px}
+#export{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;opacity:0;pointer-events:none;transition:opacity .8s}
+#export.on{opacity:1;pointer-events:auto}
+#export img{max-width:86vw;max-height:78vh;max-height:78dvh;border:1px solid rgba(255,255,255,.08);-webkit-touch-callout:default;-webkit-user-select:auto;user-select:auto}
+#export p{margin:0;font-size:11px;font-weight:200;letter-spacing:.12em;color:rgba(255,255,255,.5);text-align:center;padding:0 24px}
+@media (prefers-reduced-motion:reduce){#hint,#info,#export{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="sky" role="img" aria-label="Le vide."></canvas>
+<div id="hint" class="whisper">touche le vide. reste.</div>
+<div id="info" class="whisper"></div>
+<div id="export"><img id="exportImg" alt="Ta constellation, en haute résolution"><p>maquette : dans l'app, la feuille de partage s'ouvre ici.<br>touche pour revenir.</p></div>
+<button id="tuneBtn" aria-label="Réglages de la maquette" aria-expanded="false">◦</button>
+<div id="panel" hidden>
+  <div class="head"><b>Maquette · réglages</b><button class="close" id="closePanel" aria-label="Fermer">×</button></div>
+  <div class="stats" id="stats">—</div>
+  <h3>Constellation</h3>
+  <div class="chips" id="scenes"></div>
+  <h3>Vitesse du temps</h3>
+  <div class="chips" id="speeds"></div>
+  <h3>Apparence</h3>
+  <div id="sliders"></div>
+  <h3>Partager tes réglages</h3>
+  <div class="chips">
+    <button id="copyTune">Copier les réglages</button>
+    <button id="resetTune">Valeurs d'origine</button>
+    <button id="clearMine">Effacer ma constellation</button>
+  </div>
+  <textarea id="tuneText" hidden readonly></textarea>
+  <p class="note">Ce panneau n'existe que dans la maquette. Gestes : appuie et reste (naissance) · pince ou glisse à deux doigts (explorer) · double-tap (revenir) · glisse vers le haut depuis le bas (la seule information) · appui long à deux doigts (export). Les vibrations n'existent pas dans un navigateur : elles seront dans l'app, sur l'iPhone.</p>
+</div>
+
+<script>
+{
+// ============================================================================
+// EXIST — mockup. A faithful port of Packages/ExistCore (Engine, Palette,
+// Framing, CameraState, RenderStyle, Synthetic) so what you tune here maps 1:1
+// to the Swift code.
+// ============================================================================
+
+const REF = 978307200;                       // 2001-01-01 (Swift's reference date) in Unix seconds
+const TAU = Math.PI * 2;
+const realNow = () => Date.now() / 1000 - REF;
+
+// ---------- SplitMix64 + Hash (bit-identical to Random.swift) ----------
+const M64 = (1n << 64n) - 1n;
+const GOLD = 0x9E3779B97F4A7C15n;
+function smNext(s) {
+  s = (s + GOLD) & M64;
+  let z = s;
+  z = ((z ^ (z >> 30n)) * 0xBF58476D1CE4E5B9n) & M64;
+  z = ((z ^ (z >> 27n)) * 0x94D049BB133111EBn) & M64;
+  return [s, z ^ (z >> 31n)];
+}
+function hmix(seed, salt) {
+  const s0 = seed ^ ((BigInt(salt) * 0xD6E8FEB86659FD93n) & M64);
+  return smNext(smNext(s0)[0])[1];
+}
+const unit64 = v => Number(v >> 11n) * 2 ** -53;
+const hunit = (seed, salt) => unit64(hmix(seed, salt));
+const hrange = (seed, salt, a, b) => a + (b - a) * hunit(seed, salt);
+class Rng {
+  constructor(seed) { this.s = BigInt.asUintN(64, BigInt(seed)); }
+  next() { const [s, v] = smNext(this.s); this.s = s; return v; }
+  unit() { return unit64(this.next()); }
+  range(a, b) { return a + (b - a) * this.unit(); }
+}
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (e0, e1, x) => { if (e1 === e0) return x < e0 ? 0 : 1; const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
+const len = (x, y) => Math.hypot(x, y);
+const rot = (x, y, a) => { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; };
+function randomSeed() {
+  const a = new Uint32Array(2);
+  try { crypto.getRandomValues(a); } catch { a[0] = Math.random() * 2 ** 32; a[1] = Math.random() * 2 ** 32; }
+  return (BigInt(a[0]) << 32n) | BigInt(a[1]);
+}
+
+// ---------- Tunables (defaults = the Swift code today) ----------
+const DEFAULTS = {
+  haloRatio: 9,       // RenderStyle.haloRatio
+  haloGain: 1,        // multiplier of RenderStyle.haloOpacity
+  coreRadius: 1.1,    // RenderStyle.coreRadius
+  linkBase: 0.26,     // Engine link opacity base
+  densityRef: 160,    // RenderStyle.exposure reference (pt² per light)
+  bloom: 1.6,         // birth flash gain
+  periodDays: 210,    // Tuning.rotationPeriod
+  agingFloor: 0.58,   // Tuning.agingFloor
+  twinkle: 0.09,      // twinkle amplitude
+  colorStrength: 1,   // 0 = pure white, 1 = current palette, 2 = twice as coloured
+};
+const SLIDERS = [
+  ['haloRatio', 'Taille des halos', 3, 18, 0.5, v => v.toFixed(1)],
+  ['haloGain', 'Intensité des halos', 0.2, 2, 0.05, v => '×' + v.toFixed(2)],
+  ['coreRadius', 'Taille des lumières', 0.5, 2.5, 0.05, v => v.toFixed(2)],
+  ['linkBase', 'Visibilité des liens', 0, 0.7, 0.01, v => v.toFixed(2)],
+  ['colorStrength', 'Couleur des lumières', 0, 2.5, 0.05, v => v < 0.05 ? 'blanc pur' : '×' + v.toFixed(2)],
+  ['densityRef', 'Douceur des zones denses', 40, 500, 10, v => v.toFixed(0)],
+  ['bloom', 'Éclat de naissance', 0, 4, 0.1, v => v.toFixed(1)],
+  ['twinkle', 'Scintillement', 0, 0.3, 0.01, v => v.toFixed(2)],
+  ['agingFloor', 'Éclat minimal des anciennes', 0.2, 1, 0.01, v => Math.round(v * 100) + ' %'],
+  ['periodDays', 'Un tour complet en', 20, 720, 10, v => v.toFixed(0) + ' jours'],
+];
+const TUNING = { minHold: 0.8, maxHold: 4, sessionGap: 600, linkRadius: 0.22, sessionLinkMax: 0.35, softEdge: 0.94, shear: 0.08, agingDays: 45, linkTrace: 2.2 };
+let T = { ...DEFAULTS };
+
+// ---------- Palette (Palette.swift) ----------
+const KEYS = [[0, [0.72, 0.81, 1]], [4.5, [0.76, 0.80, 1]], [6.5, [1, 0.83, 0.88]], [9, [1, 0.97, 0.94]],
+  [16.5, [1, 0.96, 0.90]], [19.5, [1, 0.80, 0.60]], [21.5, [0.84, 0.82, 1]], [24, [0.72, 0.81, 1]]];
+function colorForHour(hour) {
+  const h = ((hour % 24) + 24) % 24;
+  for (let i = 1; i < KEYS.length; i++) {
+    const [ha, ca] = KEYS[i - 1], [hb, cb] = KEYS[i];
+    if (h <= hb) { const t = smooth(ha, hb, h); return ca.map((c, k) => lerp(c, cb[k], t)); }
+  }
+  return KEYS[0][1];
+}
+function birthColor(hour, seed) {
+  const base = colorForHour(hour);
+  const v = base.map((c, k) => c + hrange(seed, 101 + k, -0.035, 0.035));
+  const w = hrange(seed, 104, 0, 0.3);
+  return v.map(c => clamp(lerp(c, 1, w), 0, 1));
+}
+const LINK_RGB = [0.82, 0.86, 1];
+
+// ---------- Engine (Engine.swift) ----------
+function rotationAngle(r, t) {
+  return TAU * (t / (T.periodDays * 86400)) * (1 + TUNING.shear * (1 - clamp(r, 0, 1)));
+}
+function derived(p) {
+  if (p._d && p._d.cs === T.colorStrength) return p._d;
+  const s = p.seed;
+  const raw = birthColor(p.hour, s);
+  const color = raw.map(c => clamp(1 + (c - 1) * T.colorStrength, 0, 1));
+  const d = {
+    cs: T.colorStrength, color,
+    css: `rgb(${Math.round(color[0] * 255)},${Math.round(color[1] * 255)},${Math.round(color[2] * 255)})`,
+    key: color.map(c => Math.round(c * 24)).join(','),
+    amp: hrange(s, 10, 0.002, 0.007), px: hrange(s, 11, 50, 190), py: hrange(s, 12, 60, 210),
+    fx: hrange(s, 13, 0, TAU), fy: hrange(s, 14, 0, TAU),
+    lphase: hrange(s, 20, 0, TAU),
+    t1: hrange(s, 30, 2.5, 6.5), t2: hrange(s, 31, 0.9, 2.2), g1: hrange(s, 32, 0, TAU), g2: hrange(s, 33, 0, TAU),
+    r: len(p.ax, p.ay),
+  };
+  p._d = d;
+  return d;
+}
+function position(p, t, motion) {
+  const d = derived(p);
+  const [x, y] = rot(p.ax, p.ay, rotationAngle(d.r, t));
+  if (!motion) return [x, y];
+  const wx = Math.sin(TAU * t / d.px + d.fx) - Math.sin(TAU * p.t / d.px + d.fx);
+  const wy = Math.cos(TAU * t / d.py + d.fy) - Math.cos(TAU * p.t / d.py + d.fy);
+  return [x + wx * d.amp, y + wy * d.amp];
+}
+function intensityForHold(dur) {
+  if (dur < TUNING.minHold) return null;
+  const x = clamp((dur - TUNING.minHold) / (TUNING.maxHold - TUNING.minHold), 0, 1);
+  return 0.15 + 0.85 * (1 - (1 - x) * (1 - x));
+}
+let idCounter = 0;
+function makeParticle(ix, iy, t, intensity, hour, existing, seed, id) {
+  const ang = hrange(seed, 1, 0, TAU), dist = hrange(seed, 2, 0.008, 0.035);
+  let x = ix + Math.cos(ang) * dist, y = iy + Math.sin(ang) * dist;
+  const r = len(x, y);
+  if (r > TUNING.softEdge) { const k = (TUNING.softEdge - hrange(seed, 3, 0, 0.08)) / r; x *= k; y *= k; }
+  const [ax, ay] = rot(x, y, -rotationAngle(len(x, y), t));
+  const links = [];
+  const prev = existing[existing.length - 1];
+  if (prev && t - prev.t < TUNING.sessionGap && t >= prev.t) {
+    const [px, py] = position(prev, t, false);
+    if (len(px - x, py - y) < TUNING.sessionLinkMax) links.push(prev.id);
+  }
+  if (hunit(seed, 4) < (links.length ? 0.35 : 0.75)) {
+    let best = null, bd = Infinity;
+    for (const o of existing) {
+      if (links.includes(o.id)) continue;
+      const [ox, oy] = position(o, t, false);
+      const dd = len(ox - x, oy - y);
+      if (dd < TUNING.linkRadius && dd < bd) { bd = dd; best = o.id; }
+    }
+    if (best) links.push(best);
+  }
+  return { id: id || ('p' + Date.now().toString(36) + (idCounter++).toString(36)), t, seed, ax, ay, intensity: clamp(intensity, 0, 1), hour, links: links.slice(0, 2) };
+}
+const agingFactor = age => T.agingFloor + (1 - T.agingFloor) * Math.exp(-Math.max(0, age) / 86400 / TUNING.agingDays);
+
+function evaluate(particles, t, opt) {
+  const stars = [], index = new Map();
+  for (const p of particles) {
+    const age = t - p.t;
+    if (age < 0) continue;
+    const d = derived(p);
+    let emergence = 1, bloom = 1, sizeBloom = 1;
+    if (opt.birth === 'bloom') {
+      emergence = smooth(0, 0.35, age); bloom = 1 + T.bloom * Math.exp(-age / 0.9); sizeBloom = 1 + 0.7 * Math.exp(-age / 1.2);
+    } else if (opt.birth === 'fade') emergence = smooth(0, 1.2, age);
+    let tw = 1;
+    if (opt.twinkle) tw = 1 + T.twinkle * Math.sin(TAU * t / d.t1 + d.g1) + T.twinkle * 0.44 * Math.sin(TAU * t / d.t2 + d.g2);
+    const b = (0.4 + 0.6 * p.intensity) * agingFactor(age) * bloom * emergence * tw * (opt.boost || 1);
+    const size = (0.55 + 0.95 * p.intensity) * sizeBloom * (0.4 + 0.6 * emergence);
+    const [x, y] = position(p, t, opt.motion);
+    index.set(p.id, stars.length);
+    stars.push({ p, x, y, b, size, d, age, intensity: p.intensity });
+  }
+  const links = [];
+  for (const s of stars) {
+    for (const lid of s.p.links) {
+      const fi = index.get(lid); if (fi === undefined) continue;
+      const o = stars[fi];
+      const progress = opt.birth === 'bloom' ? smooth(0, TUNING.linkTrace, s.age) : opt.birth === 'fade' ? smooth(0, 0.6, s.age) : 1;
+      let op = T.linkBase * Math.min(agingFactor(o.age), agingFactor(s.age)) * (0.6 + 0.4 * Math.min(o.intensity, s.intensity));
+      if (opt.motion) op *= 0.85 + 0.15 * Math.sin(TAU * t / 23 + s.d.lphase);
+      links.push({ a: o, b: s, op: clamp(op * (opt.boost || 1), 0, 1), progress });
+    }
+  }
+  return { stars, links };
+}
+
+// ---------- Framing + camera (Framing.swift, CameraState.swift) ----------
+function fit(pts, w, h, padding = 0.14, minHalf = 0.32, core = 1) {
+  if (!pts.length) return { cx: 0, cy: 0, s: Math.min(w, h) * (1 - 2 * padding) / (2 * minHalf), w, h };
+  let sel = pts;
+  if (core < 1 && pts.length > 4) {
+    const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    sel = pts.slice().sort((a, b) => len(a[0] - mx, a[1] - my) - len(b[0] - mx, b[1] - my)).slice(0, Math.max(3, Math.ceil(pts.length * core)));
+  }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [x, y] of sel) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  const hx = Math.max((x1 - x0) / 2, minHalf), hy = Math.max((y1 - y0) / 2, minHalf);
+  const s = Math.min(w * (1 - 2 * padding) / (2 * hx), h * (1 - 2 * padding) / (2 * hy));
+  return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, s, w, h };
+}
+const toView = (tr, x, y) => [tr.w / 2 + (x - tr.cx) * tr.s, tr.h / 2 + (y - tr.cy) * tr.s];
+const toWorld = (tr, vx, vy) => [tr.cx + (vx - tr.w / 2) / tr.s, tr.cy + (vy - tr.h / 2) / tr.s];
+function interp(a, b, t) {
+  t = clamp(t, 0, 1);
+  return { cx: lerp(a.cx, b.cx, t), cy: lerp(a.cy, b.cy, t), s: Math.exp(lerp(Math.log(a.s), Math.log(b.s), t)), w: b.w, h: b.h };
+}
+const camera = {
+  user: null, releaseStart: Infinity, releaseDuration: 6,
+  effective(f, now) {
+    if (!this.user) return f;
+    const u = { ...this.user, w: f.w, h: f.h };
+    if (now < this.releaseStart) return u;
+    const t = smooth(0, this.releaseDuration, now - this.releaseStart);
+    return t >= 1 ? f : interp(u, f, t);
+  },
+  begin(current) { this.user = { ...current }; this.releaseStart = Infinity; },
+  end(now) { this.releaseStart = now + 20; this.releaseDuration = 6; },
+  home(current, now) { this.user = { ...current }; this.releaseStart = now; this.releaseDuration = 0.9; },
+  zoom(factor, fx, fy, f) {
+    const u = this.user; if (!u) return;
+    const target = clamp(u.s * factor, f.s * 0.5, f.s * 40);
+    const [wx, wy] = toWorld(u, fx, fy);
+    u.s = target; u.cx = wx - (fx - u.w / 2) / u.s; u.cy = wy - (fy - u.h / 2) / u.s;
+  },
+  pan(dx, dy) {
+    const u = this.user; if (!u) return;
+    u.cx -= dx / u.s; u.cy -= dy / u.s;
+    const r = len(u.cx, u.cy); if (r > 1.4) { u.cx *= 1.4 / r; u.cy *= 1.4 / r; }
+  },
+};
+
+// ---------- RenderStyle (RenderStyle.swift) ----------
+const RS = {
+  exposure(n, area) { return n <= 1 ? 1 : clamp(Math.sqrt(Math.max(area, 1) / n / T.densityRef), 0.12, 1); },
+  exposureWorld(stars, s) {
+    if (!stars.length) return 1;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const st of stars) { x0 = Math.min(x0, st.x); y0 = Math.min(y0, st.y); x1 = Math.max(x1, st.x); y1 = Math.max(y1, st.y); }
+    return this.exposure(stars.length, Math.max((x1 - x0) * s, 40) * Math.max((y1 - y0) * s, 40) * 0.785);
+  },
+  zoom(s, w, h) { return clamp(Math.pow(s / Math.max(Math.min(w, h) * 0.8, 1), 0.3), 0.7, 2.4); },
+  core(size, z, e) { return size * T.coreRadius * z * (0.65 + 0.35 * e); },
+  halo(core, b, e) { return core * T.haloRatio * (0.6 + 0.4 * Math.min(b, 1.5)) * (0.4 + 0.6 * e); },
+  haloOp(b, e) { return clamp(b * 0.5 * T.haloGain * (0.25 + 0.75 * e), 0, 1); },
+  coreOp(b, e) { return clamp(b * (0.55 + 0.45 * e), 0, 1); },
+  linkOp(o, e) { return clamp(o * (0.45 + 0.55 * e), 0, 1); },
+};
+
+// ---------- Glow sprites (one per quantised colour) ----------
+const sprites = new Map();
+function sprite(key, color) {
+  let c = sprites.get(key);
+  if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  const rgb = color.map(v => Math.round(v * 255)).join(',');
+  for (const [o, a] of [[0, 1], [0.12, 0.55], [0.35, 0.16], [0.7, 0.03], [1, 0]]) grad.addColorStop(o, `rgba(${rgb},${a})`);
+  g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+  sprites.set(key, c);
+  return c;
+}
+const holdSprite = () => sprite('hold', [1, 0.96, 0.9]);
+
+// ---------- Drawing (ConstellationRenderer.swift) ----------
+function draw(ctx, W, H, scene, tr, zoomK, hold, now) {
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter';
+  const e = RS.exposureWorld(scene.stars, tr.s);
+  const z = RS.zoom(tr.s, W, H) * zoomK;
+  const lrgb = LINK_RGB.map(v => Math.round(v * 255)).join(',');
+
+  // links, grouped by opacity
+  const NB = 8, MAXO = 0.35, buckets = Array.from({ length: NB }, () => []);
+  ctx.lineWidth = 0.5;
+  for (const l of scene.links) {
+    const [ax, ay] = toView(tr, l.a.x, l.a.y);
+    let [bx, by] = toView(tr, l.b.x, l.b.y);
+    const op = RS.linkOp(l.op, e);
+    if (l.progress < 1) {
+      bx = ax + (bx - ax) * l.progress; by = ay + (by - ay) * l.progress;
+      ctx.strokeStyle = `rgba(${lrgb},${op})`; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      continue;
+    }
+    buckets[Math.min(NB - 1, Math.floor(op / MAXO * NB))].push(ax, ay, bx, by);
+  }
+  buckets.forEach((seg, i) => {
+    if (!seg.length) return;
+    ctx.strokeStyle = `rgba(${lrgb},${(i + 0.5) / NB * MAXO})`;
+    ctx.beginPath();
+    for (let k = 0; k < seg.length; k += 4) { ctx.moveTo(seg[k], seg[k + 1]); ctx.lineTo(seg[k + 2], seg[k + 3]); }
+    ctx.stroke();
+  });
+
+  // lights
+  for (const s of scene.stars) {
+    if (s.b <= 0.001) continue;
+    const [vx, vy] = toView(tr, s.x, s.y);
+    const core = RS.core(s.size, z, e), halo = RS.halo(core, s.b, e);
+    if (vx < -halo || vy < -halo || vx > W + halo || vy > H + halo) continue;
+    if (halo >= 2.5) {
+      ctx.globalAlpha = RS.haloOp(s.b, e);
+      ctx.drawImage(sprite(s.d.key, s.d.color), vx - halo, vy - halo, 2 * halo, 2 * halo);
+    }
+    ctx.globalAlpha = RS.coreOp(s.b, e);
+    ctx.fillStyle = s.d.css;
+    ctx.beginPath(); ctx.arc(vx, vy, core, 0, TAU); ctx.fill();
+  }
+
+  // the light being called under the finger
+  if (hold) {
+    const el = Math.max(0, now - hold.start);
+    const pr = smooth(0, TUNING.maxHold, el), eased = 1 - (1 - pr) ** 2, ready = el >= TUNING.minHold;
+    const r = 10 + 46 * eased;
+    ctx.globalAlpha = 0.12 + 0.4 * eased + (ready ? 0.12 : 0);
+    ctx.drawImage(holdSprite(), hold.vx - r, hold.vy - r, 2 * r, 2 * r);
+    if (ready) {
+      ctx.globalAlpha = smooth(TUNING.minHold, TUNING.minHold + 0.4, el);
+      ctx.fillStyle = 'rgb(255,245,230)';
+      ctx.beginPath(); ctx.arc(hold.vx, hold.vy, 0.8 + 1.4 * eased, 0, TAU); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  return e;
+}
+
+// ---------- Synthetic constellations (Synthetic.swift) ----------
+function synthetic(count, days, end, seed = 42) {
+  const R = new Rng(seed), out = [];
+  if (count <= 0) return out;
+  const start = end - days * 86400, births = [];
+  let session = 0;
+  while (births.length < count) {
+    const size = Math.min(count - births.length, 1 + Math.floor(R.unit() * R.unit() * 6));
+    let t = start + R.unit() * days * 86400;
+    for (let i = 0; i < size; i++) { births.push([t, session]); t += R.range(8, 240); }
+    session++;
+  }
+  births.sort((a, b) => a[0] - b[0]);
+  const nuclei = Array.from({ length: 3 + Math.floor(R.unit() * 4) }, () => {
+    const a = R.range(0, TAU), r = R.range(0.05, 0.6);
+    return [Math.cos(a) * r, Math.sin(a) * r, R.range(0.08, 0.28)];
+  });
+  const focus = new Map();
+  let lx = 0, ly = 0, n = 0;
+  for (const [t, ses] of births) {
+    let f = focus.get(ses);
+    if (!f) {
+      const nu = nuclei[Math.floor(R.unit() * nuclei.length)];
+      const gx = (R.unit() + R.unit() + R.unit() - 1.5) / 1.5, gy = (R.unit() + R.unit() + R.unit() - 1.5) / 1.5;
+      f = [nu[0] + gx * nu[2], nu[1] + gy * nu[2]]; focus.set(ses, f);
+    }
+    const sx = R.range(-1, 1) * 0.06, sy = R.range(-1, 1) * 0.06;
+    let ix, iy;
+    if (!out.length) [ix, iy] = f;
+    else if (len(lx - f[0], ly - f[1]) < 0.2) { ix = lx + sx; iy = ly + sy; } else { ix = f[0] + sx; iy = f[1] + sy; }
+    lx = ix; ly = iy;
+    const hour = new Date((t + REF) * 1000).getUTCHours() + new Date((t + REF) * 1000).getUTCMinutes() / 60;
+    const hold = R.range(0.8, 4.5);
+    R.next(); R.next(); // ids (kept for parity with the Swift generator)
+    out.push(makeParticle(ix, iy, t, intensityForHold(hold) ?? 0.2, hour, out, R.next(), 's' + (n++)));
+  }
+  return out;
+}
+
+// ---------- Words (Phrases.swift) ----------
+const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+const grouped = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202F');
+const lights = n => `${grouped(n)} ${n > 1 ? 'lumières' : 'lumière'}`;
+function infoLine(list) {
+  if (!list.length) return 'aucune lumière';
+  const d = new Date((list[0].t + REF) * 1000);
+  const day = d.getDate() === 1 ? '1er' : d.getDate();
+  return `${lights(list.length)} · depuis le ${day} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+// ---------- State ----------
+const STORE = 'exist.maquette.v1';
+let mine = [], mode = 'mine', particles = mine, speed = 1, vOffset = 0, hold = null;
+function save() {
+  try {
+    localStorage.setItem(STORE, JSON.stringify({
+      tune: T,
+      mine: mine.map(p => ({ id: p.id, t: p.t, seed: p.seed.toString(), ax: p.ax, ay: p.ay, intensity: p.intensity, hour: p.hour, links: p.links })),
+    }));
+  } catch {}
+}
+try {
+  const s = JSON.parse(localStorage.getItem(STORE) || 'null');
+  if (s) {
+    T = { ...DEFAULTS, ...(s.tune || {}) };
+    mine = (s.mine || []).map(p => ({ ...p, seed: BigInt(p.seed) }));
+    particles = mine;
+  }
+} catch {}
+const vNow = () => realNow() + vOffset;
+
+// ---------- Canvas + loop ----------
+const sky = document.getElementById('sky'), ctx = sky.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  sky.width = Math.round(W * DPR); sky.height = Math.round(H * DPR);
+}
+addEventListener('resize', resize); resize();
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const options = () => {
+  const calm = reduceMotion.matches || speed !== 1;
+  return { motion: !calm, twinkle: !calm, birth: reduceMotion.matches ? 'fade' : 'bloom' };
+};
+function automaticFit(scene, now, motion) {
+  const f = fit(scene.stars.map(s => [s.x, s.y]), W, H);
+  if (motion) f.s *= 1 + 0.02 * Math.sin(TAU * now / 48);
+  return f;
+}
+function currentTransform() {
+  const now = realNow();
+  const scene = evaluate(particles, vNow(), { motion: false, birth: 'instant' });
+  const f = automaticFit(scene, now, true);
+  return { tr: camera.effective(f, now), f };
+}
+let lastReal = realNow(), frames = 0, fpsT = lastReal, fps = 0, lastExposure = 1;
+function frame() {
+  const now = realNow();
+  vOffset += (speed - 1) * Math.min(now - lastReal, 0.1);
+  lastReal = now;
+  const opt = options();
+  const scene = evaluate(particles, vNow(), opt);
+  const f = automaticFit(scene, now, opt.motion);
+  const tr = camera.effective(f, now);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  lastExposure = draw(ctx, W, H, scene, tr, 1, hold, now);
+  frames++;
+  if (now - fpsT > 0.5) { fps = frames / (now - fpsT); frames = 0; fpsT = now; updateStats(); }
+  requestAnimationFrame(frame);
+}
+
+// ---------- Birth ----------
+function giveBirth(wx, wy, intensity) {
+  const t = vNow(), d = new Date((t + REF) * 1000);
+  const p = makeParticle(wx, wy, t, intensity, d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600, particles, randomSeed());
+  particles.push(p);
+  if (mode === 'mine') save();
+  updateWords();
+}
+
+// ---------- Gestures (GestureLayer.swift) ----------
+const pointers = new Map();
+let holdTimer = null, exportTimer = null, nav = null, lastTap = null, single = null;
+const hintEl = document.getElementById('hint'), infoEl = document.getElementById('info');
+function cancelHold() { hold = null; }
+function startNav() {
+  clearTimeout(holdTimer); holdTimer = null; cancelHold(); single = null;
+  const [a, b] = [...pointers.values()];
+  nav = { d: len(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, sx: (a.x + b.x) / 2, sy: (a.y + b.y) / 2, sd: len(a.x - b.x, a.y - b.y) };
+  camera.begin(currentTransform().tr);
+  clearTimeout(exportTimer);
+  exportTimer = setTimeout(() => { if (nav && Math.abs(nav.d - nav.sd) < 16 && len(nav.cx - nav.sx, nav.cy - nav.sy) < 16) openExport(); }, 900);
+}
+sky.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  try { sky.setPointerCapture(e.pointerId); } catch {}
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  hintEl.classList.remove('on');
+  if (pointers.size === 1) {
+    single = { x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: 0 };
+    holdTimer = setTimeout(() => {
+      holdTimer = null;
+      if (pointers.size !== 1 || !single || single.moved > 24) return;
+      const pt = [...pointers.values()][0];
+      const { tr } = currentTransform();
+      const [wx, wy] = toWorld(tr, pt.x, pt.y);
+      hold = { start: realNow(), vx: pt.x, vy: pt.y, wx, wy };
+    }, 120);
+  } else if (pointers.size === 2) startNav();
+});
+sky.addEventListener('pointermove', e => {
+  const p = pointers.get(e.pointerId); if (!p) return;
+  p.x = e.clientX; p.y = e.clientY;
+  if (pointers.size === 1 && single) {
+    single.moved = Math.max(single.moved, len(p.x - single.x0, p.y - single.y0));
+    if (hold && len(p.x - hold.vx, p.y - hold.vy) > 40) cancelHold();
+  } else if (pointers.size === 2 && nav) {
+    const [a, b] = [...pointers.values()];
+    const d = len(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+    const { f } = currentTransform();
+    if (nav.d > 0) camera.zoom(d / nav.d, cx, cy, f);
+    camera.pan(cx - nav.cx, cy - nav.cy);
+    nav.d = d; nav.cx = cx; nav.cy = cy;
+  }
+});
+function pointerEnd(e) {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+  if (nav && pointers.size < 2) { nav = null; clearTimeout(exportTimer); camera.end(realNow()); }
+  if (pointers.size > 0) return;
+  if (hold) {
+    const h = hold; hold = null;
+    const intensity = e.type === 'pointercancel' ? null : intensityForHold(realNow() - h.start);
+    if (intensity !== null) giveBirth(h.wx, h.wy, intensity);
+  } else if (single) {
+    clearTimeout(holdTimer); holdTimer = null;
+    const dt = performance.now() - single.t0, dx = e.clientX - single.x0, dy = single.y0 - e.clientY;
+    if (dy > 60 && Math.abs(dx) < dy && dt < 600 && single.y0 > H * 0.6) showInfo();
+    else if (single.moved < 12 && dt < 250) {
+      const t = performance.now();
+      if (lastTap && t - lastTap.t < 320 && len(e.clientX - lastTap.x, e.clientY - lastTap.y) < 40) { camera.home(currentTransform().tr, realNow()); lastTap = null; }
+      else lastTap = { t, x: e.clientX, y: e.clientY };
+    }
+  }
+  single = null;
+}
+sky.addEventListener('pointerup', pointerEnd);
+sky.addEventListener('pointercancel', pointerEnd);
+sky.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+// ---------- Words on screen ----------
+let infoTimer = null;
+function showInfo() {
+  if (!particles.length) return;
+  infoEl.textContent = infoLine(particles);
+  infoEl.classList.add('on');
+  clearTimeout(infoTimer);
+  infoTimer = setTimeout(() => infoEl.classList.remove('on'), 4000);
+}
+function updateWords() {
+  sky.setAttribute('aria-label', particles.length ? `Ta constellation compte ${lights(particles.length)}.` : 'Le vide. Touche et reste pour faire naître une première lumière.');
+}
+setTimeout(() => { if (!particles.length && !hold) hintEl.classList.add('on'); }, 1500);
+updateWords();
+
+// ---------- Export ----------
+const exportEl = document.getElementById('export'), exportImg = document.getElementById('exportImg');
+function renderStill(list, t, w, h, scale, padding = 0.16, core = 1, zoomK = 1) {
+  const c = document.createElement('canvas'); c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+  const g = c.getContext('2d'); g.setTransform(scale, 0, 0, scale, 0, 0);
+  const scene = evaluate(list, t, { motion: false, birth: 'instant' });
+  const tr = fit(scene.stars.map(s => [s.x, s.y]), w, h, padding, 0.25, core);
+  draw(g, w, h, scene, tr, zoomK, null, 0);
+  return c;
+}
+function openExport() {
+  cancelHold();
+  if (!particles.length) return;
+  exportImg.src = renderStill(particles, vNow(), W, H, 3, 0.18).toDataURL('image/png');
+  exportEl.classList.add('on');
+}
+exportEl.addEventListener('click', () => exportEl.classList.remove('on'));
+
+// ---------- Tuning panel (mockup only) ----------
+const panel = document.getElementById('panel'), tuneBtn = document.getElementById('tuneBtn');
+const synthCache = new Map();
+const SCENES = [['mine', 'Ma constellation'], ['0', 'Vide'], ['12', '12'], ['50', '50'], ['500', '500'], ['5000', '5 000']];
+const SPEEDS = [[1, 'Réel'], [60, '1 min / s'], [3600, '1 h / s'], [86400, '1 jour / s'], [604800, '1 sem. / s']];
+function setScene(key) {
+  mode = key;
+  if (key === 'mine') particles = mine;
+  else {
+    const n = +key;
+    if (!synthCache.has(n)) synthCache.set(n, synthetic(n, Math.max(14, n / 6), vNow()));
+    particles = synthCache.get(n).slice();
+  }
+  camera.user = null; hold = null;
+  renderChips(); updateWords();
+}
+function renderChips() {
+  document.getElementById('scenes').innerHTML = SCENES.map(([k, l]) => `<button data-scene="${k}" class="${k === mode ? 'on' : ''}">${l}</button>`).join('');
+  document.getElementById('speeds').innerHTML = SPEEDS.map(([k, l]) => `<button data-speed="${k}" class="${k === speed ? 'on' : ''}">${l}</button>`).join('');
+}
+function renderSliders() {
+  document.getElementById('sliders').innerHTML = SLIDERS.map(([k, label, min, max, step, fmt]) =>
+    `<label><span>${label}</span><span id="v-${k}">${fmt(T[k])}</span><input type="range" id="s-${k}" data-key="${k}" min="${min}" max="${max}" step="${step}" value="${T[k]}"></label>`).join('');
+}
+function updateStats() {
+  if (panel.hidden) return;
+  document.getElementById('stats').textContent = `${lights(particles.length)} · ${Math.round(fps)} im/s · exposition ${lastExposure.toFixed(2)}`;
+}
+panel.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.scene) setScene(b.dataset.scene);
+  if (b.dataset.speed) { speed = +b.dataset.speed; renderChips(); }
+});
+panel.addEventListener('input', e => {
+  const k = e.target.dataset.key; if (!k) return;
+  T[k] = +e.target.value;
+  const s = SLIDERS.find(x => x[0] === k);
+  document.getElementById('v-' + k).textContent = s[5](T[k]);
+  save();
+});
+tuneBtn.addEventListener('click', () => {
+  panel.hidden = !panel.hidden;
+  tuneBtn.setAttribute('aria-expanded', String(!panel.hidden));
+  if (!panel.hidden) { renderChips(); renderSliders(); updateStats(); }
+});
+document.getElementById('closePanel').addEventListener('click', () => { panel.hidden = true; tuneBtn.setAttribute('aria-expanded', 'false'); });
+document.getElementById('copyTune').addEventListener('click', async () => {
+  const text = JSON.stringify(Object.fromEntries(Object.keys(DEFAULTS).map(k => [k, T[k]])), null, 1);
+  const area = document.getElementById('tuneText');
+  try { await navigator.clipboard.writeText(text); document.getElementById('copyTune').textContent = 'Copié ✓'; }
+  catch { area.hidden = false; area.value = text; area.select(); document.getElementById('copyTune').textContent = 'Sélectionne et copie ↓'; }
+  setTimeout(() => { document.getElementById('copyTune').textContent = 'Copier les réglages'; }, 2500);
+});
+document.getElementById('resetTune').addEventListener('click', () => { T = { ...DEFAULTS }; renderSliders(); save(); });
+let clearArmed = false;
+document.getElementById('clearMine').addEventListener('click', e => {
+  if (!clearArmed) { clearArmed = true; e.target.textContent = 'Toucher encore pour effacer'; setTimeout(() => { clearArmed = false; e.target.textContent = 'Effacer ma constellation'; }, 3000); return; }
+  mine.length = 0; save(); clearArmed = false; e.target.textContent = 'Effacé'; if (mode === 'mine') setScene('mine');
+});
+
+// ---------- Widget snapshot selection (WidgetSnapshot.swift) ----------
+function widgetSnapshot(all, limit = 250) {
+  if (all.length <= limit) return all;
+  const chosen = new Set();
+  for (let i = all.length - Math.floor(limit / 3); i < all.length; i++) chosen.add(i);
+  all.map((p, i) => i).filter(i => !chosen.has(i)).sort((a, b) => all[b].intensity - all[a].intensity)
+    .slice(0, Math.floor(limit / 4)).forEach(i => chosen.add(i));
+  const rest = all.map((p, i) => i).filter(i => !chosen.has(i)), slots = limit - chosen.size;
+  for (let k = 0; k < slots; k++) chosen.add(rest[Math.min(rest.length - 1, Math.floor(k * rest.length / slots))]);
+  const list = [...chosen].sort((a, b) => a - b).map(i => all[i]);
+  const ids = new Set(list.map(p => p.id));
+  return list.map(p => ({ ...p, links: p.links.filter(id => ids.has(id)), _d: null }));
+}
+
+// ---------- Hook for still renders (used to produce comparison sheets) ----------
+window.EXIST = {
+  DEFAULTS,
+  render({ count = 300, seed = 42, days, laterDays = 0, w = 390, h = 844, scale = 2, tune = {}, padding = 0.16, core = 1, zoomK = 1, list, widget = false } = {}) {
+    const saved = T; T = { ...DEFAULTS, ...tune };
+    const end = 820000000;
+    let ps = list || synthetic(count, days ?? Math.max(14, count / 6), end, seed);
+    if (widget) ps = widgetSnapshot(ps);
+    const last = ps.length ? ps[ps.length - 1].t : end;
+    ps.forEach(p => { p._d = null; });
+    const url = renderStill(ps, last + 30 + laterDays * 86400, w, h, scale, padding, core, zoomK).toDataURL('image/png');
+    T = saved;
+    return url;
+  },
+  synthetic, makeParticle, intensityForHold,
+};
+
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

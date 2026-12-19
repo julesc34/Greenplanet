@@ -19,7 +19,7 @@ public enum RenderStyle {
     public static func exposure(starCount: Int, coveredArea: Double) -> Double {
         guard starCount > 1 else { return 1 }
         let perStar = max(coveredArea, 1) / Double(starCount)
-        return clamp((perStar / 160).squareRoot(), 0.22, 1)
+        return clamp((perStar / 160).squareRoot(), 0.12, 1)
     }
 
     /// Exposure for a set of view-space points.

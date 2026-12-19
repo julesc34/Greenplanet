@@ -101,6 +101,12 @@ struct EngineTests {
         #expect(!later.links.contains(second.id))
     }
 
+    @Test func sessionThreadIsNotDrawnAcrossTheSky() {
+        let first = particle(0, at: SIMD2(-0.6, 0))
+        let far = particle(60, existing: [first], at: SIMD2(0.6, 0), seed: 13)
+        #expect(!far.links.contains(first.id))
+    }
+
     @Test func neverMoreThanTwoLinks() {
         let constellation = Synthetic.generate(count: 500, days: 30, end: reference, seed: 3)
         #expect(constellation.particles.allSatisfy { $0.links.count <= 2 })

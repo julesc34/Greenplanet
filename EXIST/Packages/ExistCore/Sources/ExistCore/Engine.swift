@@ -88,6 +88,8 @@ public enum Engine {
         public static let sessionGap: TimeInterval = 10 * 60
         /// Radius in which a newborn looks for a neighbour to connect to.
         public static let linkRadius: Double = 0.22
+        /// A session's thread is not drawn across the sky: beyond this distance, no session link.
+        public static let sessionLinkMaxDistance: Double = 0.35
         /// Particles never go beyond this radius.
         public static let softEdge: Double = 0.94
         /// One full turn of the constellation, in seconds (≈ 7 months).
@@ -146,7 +148,8 @@ public enum Engine {
         var links: [UUID] = []
         if let previous = existing.last,
            t - previous.createdAt.timeIntervalSinceReferenceDate < Tuning.sessionGap,
-           t >= previous.createdAt.timeIntervalSinceReferenceDate {
+           t >= previous.createdAt.timeIntervalSinceReferenceDate,
+           position(of: previous, at: t, motion: false).distance(to: point) < Tuning.sessionLinkMaxDistance {
             links.append(previous.id)
         }
         let probability = links.isEmpty ? 0.75 : 0.35
