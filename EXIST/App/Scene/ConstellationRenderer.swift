@@ -109,11 +109,6 @@ enum ConstellationRenderer {
         }
     }
 
-    /// The light being called. A fingertip hides ~20 pt around the touch point, so the visible
-    /// signal lives *around* the finger: a wide aura, shockwaves leaving the finger faster and
-    /// brighter as the light charges, and a few motes spiralling towards the point.
-    /// The point itself (where the light will be born) never moves.
-    /// Same drawing as the web mock-up (Maquette/index.html, drawHold).
     /// A soft, thick ring of light: a shockwave.
     static func drawWave(at center: SIMD2<Double>, radius: Double, thickness: Double, opacity: Double, color: Color, in context: inout GraphicsContext) {
         guard opacity > 0.003, radius > 0 else { return }
@@ -134,8 +129,32 @@ enum ConstellationRenderer {
     }
 
     /// Duration of the shockwave that leaves a newborn light.
-    static let birthWaveDuration: TimeInterval = 1.1
+    static let birthWaveDuration: TimeInterval = 2.6
 
+    /// Hold shockwaves: waves per second at the start and at full charge (two waves in flight,
+    /// each takes 1 / rate seconds to spread out). Slow and calm, quickening only a little.
+    static let holdWaveRate: (start: Double, full: Double) = (0.4, 0.8)
+
+    /// Progress of the hold shockwaves after `elapsed` seconds: the integral of a rate that rises
+    /// with the charge, so the waves quicken smoothly and never jump or slow down.
+    static func holdWavePhase(elapsed: Double) -> Double {
+        let maximum = Engine.Tuning.maximumHold
+        let span = min(elapsed, maximum)
+        let steps = 24
+        var charged = 0.0
+        for i in 0..<steps {   // midpoint rule over [0, span]
+            let t = (Double(i) + 0.5) / Double(steps) * span
+            let p = smoothstep(0, maximum, t)
+            charged += (1 - pow(1 - p, 2)) * span / Double(steps)
+        }
+        let a = holdWaveRate.start, b = holdWaveRate.full - holdWaveRate.start
+        return a * elapsed + b * (charged + max(0, elapsed - maximum))
+    }
+
+    /// The light being called. A fingertip hides ~20 pt around the touch point, so the visible
+    /// signal lives *around* the finger: a wide aura and slow shockwaves leaving the finger,
+    /// brighter as the light charges. Nothing orbits; the point itself never moves.
+    /// Same drawing as the web mock-up (Maquette/index.html, drawHold).
     private static func drawHold(_ hold: HoldState, now: Date, glow: inout GraphicsContext.ResolvedImage, in context: inout GraphicsContext) {
         let minimum = Engine.Tuning.minimumHold
         let elapsed = max(0, now.timeIntervalSince(hold.start))
@@ -153,9 +172,9 @@ enum ConstellationRenderer {
         context.opacity = (0.10 + 0.28 * eased + 0.25 * pulse) * fadeIn
         context.draw(glow, in: CGRect(x: v.x - aura, y: v.y - aura, width: 2 * aura, height: 2 * aura))
 
-        // 2. Shockwaves: thick, soft waves leaving the finger, more and more often and brighter
-        //    as the light charges. They start outside the fingertip.
-        let wavePhase = elapsed * (1.1 + 1.3 * eased)
+        // 2. Shockwaves: thick, soft, slow waves leaving the finger, a little more often and
+        //    brighter as the light charges. They start outside the fingertip.
+        let wavePhase = holdWavePhase(elapsed: elapsed)
         for index in 0..<2 {
             var w = wavePhase + Double(index) / 2
             w -= w.rounded(.down)
@@ -166,19 +185,7 @@ enum ConstellationRenderer {
             )
         }
 
-        // 3. Motes spiralling in.
-        let count = 7
-        for index in 0..<count {
-            var phase = elapsed * 0.55 + Double(index) / Double(count)
-            phase -= phase.rounded(.down)
-            let radius = 42 + 64 * (1 - phase)
-            let angle = Double(index) * 2 * .pi / Double(count) + elapsed * 0.9 + phase * 1.2
-            let p = SIMD2(v.x + cos(angle) * radius, v.y + sin(angle) * radius)
-            context.opacity = sin(.pi * phase) * (0.25 + 0.5 * eased) * fadeIn
-            context.fill(Path(ellipseIn: CGRect(x: p.x - 1.2, y: p.y - 1.2, width: 2.4, height: 2.4)), with: .color(warm))
-        }
-
-        // 4. Past the threshold, a tiny core at the exact birth point (seen as the finger lifts).
+        // 3. Past the threshold, a tiny core at the exact birth point (seen as the finger lifts).
         if ready {
             let core = 0.8 + 1.4 * eased
             context.opacity = smoothstep(minimum, minimum + 0.4, elapsed)

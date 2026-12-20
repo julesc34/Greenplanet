@@ -80,7 +80,7 @@ cd Packages/ExistCore && swift test
 - [ ] **Haptique** (iPhone réel uniquement) : vibration continue qui monte jusqu'à la puissance maximale (4 s), petit « tic » quand la lumière est prête, « pop » à la naissance. Elle s'arrête net si le doigt se met à glisser.
 - [ ] **Liens** : deux lumières créées à moins de 10 min d'écart sont reliées par un fil qui se trace en ~2 s.
 - [ ] **Exploration** : glisser à un doigt (ou deux) pour tout déplacer, avec un peu d'élan au lâcher ; pincer pour zoomer ; double-tap pour revenir. Un doigt immobile fait naître une lumière, un doigt qui bouge déplace la vue (un maintien qui part en glissement est annulé). Sans interaction pendant 20 s, la vue revient seule.
-- [ ] **Ondes de choc** : pendant le maintien, deux ondes épaisses partent du doigt et accélèrent ; à la naissance, une onde unique s'élargit autour de l'étoile.
+- [ ] **Ondes de choc** : pendant le maintien, des ondes épaisses et lentes partent du doigt (une toutes les 1,2 s environ au début, un peu plus souvent à pleine charge), sans rien qui tourne ; à la naissance, une onde unique s'élargit lentement (2,6 s) autour de l'étoile.
 - [ ] **Ligne d'info** : glisser vers le haut depuis le bas de l'écran affiche « N lumières · depuis le … », qui s'efface au bout de 4 s.
 - [ ] **Export** : appui long à deux doigts → feuille de partage avec un fond d'écran et une image carrée.
 - [ ] **Widget** : l'ajouter à l'écran d'accueil (petit, moyen, grand) et à l'écran verrouillé. Une nouvelle lumière créée dans l'app doit y apparaître en quelques secondes.

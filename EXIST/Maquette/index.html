@@ -363,7 +363,19 @@ function wave(ctx, x, y, r, th, op, rgb) {
   ctx.globalAlpha = 1; ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(x, y, outer, 0, TAU); ctx.fill();
 }
-const BIRTH_WAVE = 1.1;
+const BIRTH_WAVE = 2.6;
+// Hold shockwaves: waves per second at the start and at full charge, integrated so they quicken
+// smoothly (ConstellationRenderer.holdWavePhase).
+const HOLD_WAVE = [0.4, 0.8];
+function holdWavePhase(el) {
+  const max = TUNING.maxHold, span = Math.min(el, max), n = 24;
+  let charged = 0;
+  for (let i = 0; i < n; i++) {
+    const p = smooth(0, max, (i + 0.5) / n * span);
+    charged += (1 - (1 - p) ** 2) * span / n;
+  }
+  return HOLD_WAVE[0] * el + (HOLD_WAVE[1] - HOLD_WAVE[0]) * (charged + Math.max(0, el - max));
+}
 function draw(ctx, W, H, scene, tr, zoomK, hold, now, waves = false) {
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
@@ -430,20 +442,14 @@ function draw(ctx, W, H, scene, tr, zoomK, hold, now, waves = false) {
     const aura = 46 + 64 * eased;
     ctx.globalAlpha = (0.10 + 0.28 * eased + 0.25 * pulse) * fadeIn;
     ctx.drawImage(holdSprite(), hold.vx - aura, hold.vy - aura, 2 * aura, 2 * aura);
-    // shockwaves leaving the finger, more often and brighter as the light charges
-    const wp = el * (1.1 + 1.3 * eased);
+    // slow shockwaves leaving the finger, a little more often and brighter as the light charges
+    const wp = holdWavePhase(el);
     for (let k = 0; k < 2; k++) {
       let w = wp + k / 2; w -= Math.floor(w);
       wave(ctx, hold.vx, hold.vy, 30 + 110 * w, 10 + 16 * eased,
         Math.min(1, (1 - w) ** 1.5 * (0.18 + 0.5 * eased) * fadeIn + 0.35 * pulse * (1 - w)), '255,242,224');
     }
     ctx.fillStyle = 'rgb(255,242,224)';
-    for (let i = 0; i < 7; i++) {
-      let ph = el * 0.55 + i / 7; ph -= Math.floor(ph);
-      const r = 42 + 64 * (1 - ph), an = i * TAU / 7 + el * 0.9 + ph * 1.2;
-      ctx.globalAlpha = Math.sin(Math.PI * ph) * (0.25 + 0.5 * eased) * fadeIn;
-      ctx.beginPath(); ctx.arc(hold.vx + Math.cos(an) * r, hold.vy + Math.sin(an) * r, 1.2, 0, TAU); ctx.fill();
-    }
     if (ready) {
       ctx.globalAlpha = smooth(min, min + 0.4, el);
       ctx.beginPath(); ctx.arc(hold.vx, hold.vy, 0.8 + 1.4 * eased, 0, TAU); ctx.fill();
