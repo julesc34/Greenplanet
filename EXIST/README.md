@@ -77,9 +77,10 @@ cd Packages/ExistCore && swift test
 
 - [ ] **Premier lancement** : écran noir, puis « touche le vide. reste. » apparaît en fondu au bout d'environ 1,5 s.
 - [ ] **Geste de naissance** : appuyer et maintenir fait grandir une lueur. Relâcher avant ~0,8 s : rien ne naît. Après : la lumière éclot avec un flash, puis se pose. Plus on tient longtemps (jusqu'à 4 s), plus elle est intense.
-- [ ] **Haptique** (iPhone réel uniquement) : vibration en crescendo pendant la pression, petit « tic » quand la lumière est prête, « pop » à la naissance.
+- [ ] **Haptique** (iPhone réel uniquement) : vibration continue qui monte jusqu'à la puissance maximale (4 s), petit « tic » quand la lumière est prête, « pop » à la naissance. Elle s'arrête net si le doigt se met à glisser.
 - [ ] **Liens** : deux lumières créées à moins de 10 min d'écart sont reliées par un fil qui se trace en ~2 s.
-- [ ] **Exploration** : pincer pour zoomer, glisser à deux doigts pour se déplacer, double-tap pour revenir. Sans interaction pendant 20 s, la vue revient seule.
+- [ ] **Exploration** : glisser à un doigt (ou deux) pour tout déplacer, avec un peu d'élan au lâcher ; pincer pour zoomer ; double-tap pour revenir. Un doigt immobile fait naître une lumière, un doigt qui bouge déplace la vue (un maintien qui part en glissement est annulé). Sans interaction pendant 20 s, la vue revient seule.
+- [ ] **Ondes de choc** : pendant le maintien, deux ondes épaisses partent du doigt et accélèrent ; à la naissance, une onde unique s'élargit autour de l'étoile.
 - [ ] **Ligne d'info** : glisser vers le haut depuis le bas de l'écran affiche « N lumières · depuis le … », qui s'efface au bout de 4 s.
 - [ ] **Export** : appui long à deux doigts → feuille de partage avec un fond d'écran et une image carrée.
 - [ ] **Widget** : l'ajouter à l'écran d'accueil (petit, moyen, grand) et à l'écran verrouillé. Une nouvelle lumière créée dans l'app doit y apparaître en quelques secondes.

@@ -7,7 +7,8 @@ import Foundation
 /// 1. During a birth gesture the camera is **frozen**: nothing moves under the finger.
 /// 2. After a birth (or any change of the automatic framing) the camera **glides** from where it
 ///    was to its new framing with a soft ease-in-out. Lights never move; only the camera does.
-/// 3. After a pinch or pan, the person's framing is kept, then slowly returns to the whole view.
+/// 3. After a pinch or a slide (one or two fingers, with inertia), the person's framing is kept,
+///    then slowly returns to the whole view.
 public struct CameraState: Equatable, Sendable {
     /// Framing chosen by the person, or nil when following the automatic framing.
     public var user: ViewTransform?
@@ -22,6 +23,11 @@ public struct CameraState: Equatable, Sendable {
     public var transitionStart: Date = .distantPast
     public var transitionDuration: TimeInterval = 1.8
 
+    /// Inertia after a one-finger slide: velocity of the view centre (world units per second)
+    /// at release, decaying exponentially from `momentumStart`.
+    public var momentum: SIMD2<Double> = .zero
+    public var momentumStart: Date = .distantPast
+
     public init() {}
 
     /// Seconds without interaction before the camera slowly returns to the whole view.
@@ -30,6 +36,10 @@ public struct CameraState: Equatable, Sendable {
     public static let maximumZoom = 40.0
     /// Duration of the glide after a birth.
     public static let birthGlide: TimeInterval = 1.8
+    /// How long a slide keeps gliding after release (time constant of the decay).
+    public static let momentumTimeConstant: TimeInterval = 0.35
+    /// Fastest accepted slide, in points per second.
+    public static let maximumFlingSpeed: Double = 3_000
 
     /// Soft acceleration and deceleration (quintic "smootherstep": zero speed and zero
     /// acceleration at both ends, so the start and the stop are imperceptible).
@@ -55,6 +65,10 @@ public struct CameraState: Equatable, Sendable {
     private func settled(fit: ViewTransform, now: Date) -> ViewTransform {
         guard var user else { return fit }
         user.viewSize = fit.viewSize
+        if momentum != .zero, now > momentumStart {
+            let tau = Self.momentumTimeConstant
+            user.center += momentum * tau * (1 - exp(-now.timeIntervalSince(momentumStart) / tau))
+        }
         guard now >= releaseStart else { return user }
         let t = Self.easeInOut(now.timeIntervalSince(releaseStart) / releaseDuration)
         return t >= 1 ? fit : ViewTransform.interpolate(user, fit, t)
@@ -87,19 +101,29 @@ public struct CameraState: Equatable, Sendable {
     public mutating func beginInteraction(current: ViewTransform) {
         frozen = nil
         transitionFrom = nil
+        momentum = .zero
         user = current
         releaseStart = .distantFuture
     }
 
-    public mutating func endInteraction(now: Date) {
+    /// - Parameter velocity: finger velocity at release, in view points per second (inertia).
+    public mutating func endInteraction(now: Date, velocity: SIMD2<Double> = .zero) {
         releaseStart = now.addingTimeInterval(Self.idleDelay)
         releaseDuration = 6
+        if let user, velocity.length > 30 {
+            let speed = min(velocity.length, Self.maximumFlingSpeed)
+            momentum = -(velocity / velocity.length * speed) / user.scale
+            momentumStart = now
+        } else {
+            momentum = .zero
+        }
     }
 
     /// Double-tap: quick, eased return to the whole view.
     public mutating func returnHome(current: ViewTransform, now: Date) {
         frozen = nil
         transitionFrom = nil
+        momentum = .zero
         user = current
         releaseStart = now
         releaseDuration = 0.9

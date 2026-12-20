@@ -1,3 +1,4 @@
+import QuartzCore
 import SwiftUI
 import UIKit
 
@@ -10,20 +11,34 @@ struct GestureHandler {
     var navigationBegan: @MainActor () -> Void
     var pinched: @MainActor (_ factor: CGFloat, _ focus: CGPoint) -> Void
     var panned: @MainActor (_ translation: CGPoint) -> Void
-    var navigationEnded: @MainActor () -> Void
+    /// `velocity` in points per second, for inertia (zero when there is none).
+    var navigationEnded: @MainActor (_ velocity: CGPoint) -> Void
     var doubleTapped: @MainActor () -> Void
     var swipedUpFromBottom: @MainActor () -> Void
     var exportRequested: @MainActor () -> Void
 }
 
-/// UIKit gesture recognizers, because SwiftUI cannot tell one finger from two:
-/// - one finger, press and hold ........ birth of a light
-/// - two fingers, pinch / slide ........ zoom / move
+/// - one finger, **still** ............. press and hold: birth of a light
+/// - one finger, **moving** ............ slide the whole view (with inertia)
+///   (a hold that starts sliding more than 40 pt becomes a slide, no birth)
+/// - two fingers ....................... pinch to zoom, slide to move
 /// - double tap ........................ back to the whole constellation
-/// - swipe up from the lower part ...... the single line of information
+/// - swipe up from the very bottom edge  the single line of information
 /// - two fingers, press and hold ....... export and share
+///
+/// One finger is followed by a single touch tracker (a long press with no delay and no
+/// movement limit) so that "still" and "moving" are decided here, in one place.
 struct GestureLayer: UIViewRepresentable {
     var handler: GestureHandler
+
+    /// Movement that turns a fresh touch into a slide.
+    static let slideThreshold: CGFloat = 10
+    /// Movement that turns a hold in progress into a slide.
+    static let holdTolerance: CGFloat = 40
+    /// Stillness needed before a touch becomes a hold.
+    static let holdDelay: Double = 0.12
+    /// Height of the bottom band where an upward swipe shows the information line.
+    static let bottomEdge: CGFloat = 44
 
     func makeCoordinator() -> Coordinator {
         Coordinator(handler: handler)
@@ -36,17 +51,14 @@ struct GestureLayer: UIViewRepresentable {
         view.isAccessibilityElement = false
         let coordinator = context.coordinator
 
-        let hold = UILongPressGestureRecognizer(target: coordinator, action: #selector(Coordinator.handleHold(_:)))
-        hold.minimumPressDuration = 0.12
-        hold.allowableMovement = 24
-        hold.numberOfTouchesRequired = 1
-
-        let doubleTap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.handleDoubleTap(_:)))
-        doubleTap.numberOfTapsRequired = 2
+        let tracker = UILongPressGestureRecognizer(target: coordinator, action: #selector(Coordinator.handleOneFinger(_:)))
+        tracker.minimumPressDuration = 0
+        tracker.allowableMovement = .greatestFiniteMagnitude
+        tracker.numberOfTouchesRequired = 1
 
         let pinch = UIPinchGestureRecognizer(target: coordinator, action: #selector(Coordinator.handlePinch(_:)))
 
-        let pan = UIPanGestureRecognizer(target: coordinator, action: #selector(Coordinator.handlePan(_:)))
+        let pan = UIPanGestureRecognizer(target: coordinator, action: #selector(Coordinator.handleTwoFingerPan(_:)))
         pan.minimumNumberOfTouches = 2
         pan.maximumNumberOfTouches = 2
 
@@ -55,16 +67,11 @@ struct GestureLayer: UIViewRepresentable {
         exportPress.minimumPressDuration = 0.9
         exportPress.allowableMovement = 16
 
-        let swipe = UISwipeGestureRecognizer(target: coordinator, action: #selector(Coordinator.handleSwipe(_:)))
-        swipe.direction = .up
-        swipe.numberOfTouchesRequired = 1
-
-        for recognizer in [hold, doubleTap, pinch, pan, exportPress, swipe] as [UIGestureRecognizer] {
+        for recognizer in [tracker, pinch, pan, exportPress] as [UIGestureRecognizer] {
             recognizer.delegate = coordinator
             view.addGestureRecognizer(recognizer)
         }
-        coordinator.navigation = [pinch, pan, exportPress]
-        coordinator.swipe = swipe
+        coordinator.twoFingers = [pinch, pan, exportPress]
         return view
     }
 
@@ -75,29 +82,135 @@ struct GestureLayer: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var handler: GestureHandler
-        var navigation: [UIGestureRecognizer] = []
-        weak var swipe: UISwipeGestureRecognizer?
-        private var swipeStart: CGPoint?
+        var twoFingers: [UIGestureRecognizer] = []
+
+        private enum OneFinger {
+            case idle
+            /// Just landed: not yet a hold, not yet a slide.
+            case pending(start: CGPoint)
+            case holding(start: CGPoint)
+            case sliding(last: CGPoint)
+            /// Started on the bottom edge going up: maybe the information swipe.
+            case edgeSwipe(start: CGPoint)
+        }
+
+        private var state = OneFinger.idle
+        private var holdTask: Task<Void, Never>?
+        private var lastTap: (time: CFTimeInterval, point: CGPoint)?
         private var activeNavigation = 0
+        /// Smoothed finger velocity during a slide (points per second).
+        private var velocity = CGPoint.zero
+        private var lastSampleTime: CFTimeInterval = 0
 
         init(handler: GestureHandler) {
             self.handler = handler
         }
 
-        @objc func handleHold(_ recognizer: UILongPressGestureRecognizer) {
-            let location = recognizer.location(in: recognizer.view)
+        // MARK: One finger
+
+        @objc func handleOneFinger(_ recognizer: UILongPressGestureRecognizer) {
+            guard let view = recognizer.view else { return }
+            let location = recognizer.location(in: view)
             switch recognizer.state {
-            case .began: handler.holdBegan(location)
-            case .changed: handler.holdMoved(location)
-            case .ended: handler.holdEnded()
-            case .cancelled, .failed: handler.holdCancelled()
-            default: break
+            case .began:
+                state = .pending(start: location)
+                holdTask?.cancel()
+                holdTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .seconds(GestureLayer.holdDelay))
+                    guard let self, !Task.isCancelled, case .pending(let start) = self.state else { return }
+                    self.state = .holding(start: start)
+                    self.handler.holdBegan(start)
+                }
+
+            case .changed:
+                switch state {
+                case .pending(let start):
+                    guard distance(location, start) > GestureLayer.slideThreshold else { return }
+                    holdTask?.cancel()
+                    if start.y > view.bounds.height - GestureLayer.bottomEdge, location.y < start.y {
+                        state = .edgeSwipe(start: start)
+                    } else {
+                        startSliding(from: start, to: location)
+                    }
+                case .holding(let start):
+                    if distance(location, start) > GestureLayer.holdTolerance {
+                        handler.holdCancelled() // no birth: it becomes a slide
+                        startSliding(from: location, to: location)
+                    } else {
+                        handler.holdMoved(location)
+                    }
+                case .sliding(let last):
+                    slide(from: last, to: location)
+                case .edgeSwipe, .idle:
+                    break
+                }
+
+            case .ended:
+                holdTask?.cancel()
+                switch state {
+                case .pending(let start):
+                    tapped(at: start)
+                case .holding:
+                    handler.holdEnded()
+                case .sliding:
+                    let recent = CACurrentMediaTime() - lastSampleTime < 0.08
+                    endNavigation(velocity: recent ? velocity : .zero)
+                case .edgeSwipe(let start):
+                    if start.y - location.y > 50 { handler.swipedUpFromBottom() }
+                case .idle:
+                    break
+                }
+                state = .idle
+
+            case .cancelled, .failed:
+                // Typically a second finger landed: two-finger gestures take over.
+                holdTask?.cancel()
+                switch state {
+                case .holding: handler.holdCancelled()
+                case .sliding: endNavigation(velocity: .zero)
+                default: break
+                }
+                state = .idle
+
+            default:
+                break
             }
         }
 
-        @objc func handleDoubleTap(_ recognizer: UITapGestureRecognizer) {
-            if recognizer.state == .ended { handler.doubleTapped() }
+        private func startSliding(from start: CGPoint, to location: CGPoint) {
+            beginNavigation()
+            velocity = .zero
+            lastSampleTime = CACurrentMediaTime()
+            state = .sliding(last: start)
+            slide(from: start, to: location)
         }
+
+        private func slide(from last: CGPoint, to location: CGPoint) {
+            let delta = CGPoint(x: location.x - last.x, y: location.y - last.y)
+            handler.panned(delta)
+            let now = CACurrentMediaTime()
+            let dt = max(now - lastSampleTime, 1.0 / 240)
+            let instant = CGPoint(x: delta.x / dt, y: delta.y / dt)
+            velocity = CGPoint(x: velocity.x * 0.6 + instant.x * 0.4, y: velocity.y * 0.6 + instant.y * 0.4)
+            lastSampleTime = now
+            state = .sliding(last: location)
+        }
+
+        private func tapped(at point: CGPoint) {
+            let now = CACurrentMediaTime()
+            if let lastTap, now - lastTap.time < 0.32, distance(point, lastTap.point) < 40 {
+                handler.doubleTapped()
+                self.lastTap = nil
+            } else {
+                lastTap = (now, point)
+            }
+        }
+
+        private func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat {
+            hypot(a.x - b.x, a.y - b.y)
+        }
+
+        // MARK: Two fingers
 
         @objc func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
             switch recognizer.state {
@@ -107,20 +220,22 @@ struct GestureLayer: UIViewRepresentable {
                 handler.pinched(recognizer.scale, recognizer.location(in: recognizer.view))
                 recognizer.scale = 1
             case .ended, .cancelled, .failed:
-                endNavigation()
+                endNavigation(velocity: .zero)
             default: break
             }
         }
 
-        @objc func handlePan(_ recognizer: UIPanGestureRecognizer) {
+        @objc func handleTwoFingerPan(_ recognizer: UIPanGestureRecognizer) {
             switch recognizer.state {
             case .began:
                 beginNavigation()
             case .changed:
                 handler.panned(recognizer.translation(in: recognizer.view))
                 recognizer.setTranslation(.zero, in: recognizer.view)
-            case .ended, .cancelled, .failed:
-                endNavigation()
+            case .ended:
+                endNavigation(velocity: recognizer.velocity(in: recognizer.view))
+            case .cancelled, .failed:
+                endNavigation(velocity: .zero)
             default: break
             }
         }
@@ -129,36 +244,24 @@ struct GestureLayer: UIViewRepresentable {
             if recognizer.state == .began { handler.exportRequested() }
         }
 
-        @objc func handleSwipe(_ recognizer: UISwipeGestureRecognizer) {
-            guard recognizer.state == .ended, let view = recognizer.view else { return }
-            // Only from the lower part of the screen ("from the bottom edge").
-            let start = swipeStart ?? recognizer.location(in: view)
-            if start.y > view.bounds.height * 0.6 { handler.swipedUpFromBottom() }
-        }
-
         private func beginNavigation() {
             if activeNavigation == 0 { handler.navigationBegan() }
             activeNavigation += 1
         }
 
-        private func endNavigation() {
+        private func endNavigation(velocity: CGPoint) {
             activeNavigation = max(0, activeNavigation - 1)
-            if activeNavigation == 0 { handler.navigationEnded() }
+            if activeNavigation == 0 { handler.navigationEnded(velocity) }
         }
 
         // MARK: UIGestureRecognizerDelegate
-
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            if gestureRecognizer === swipe { swipeStart = touch.location(in: gestureRecognizer.view) }
-            return true
-        }
 
         func gestureRecognizer(
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
         ) -> Bool {
-            // Pinch, two-finger pan and the export press can overlap.
-            navigation.contains(gestureRecognizer) && navigation.contains(other)
+            // Pinch, two-finger slide and the export press can overlap.
+            twoFingers.contains(gestureRecognizer) && twoFingers.contains(other)
         }
     }
 }

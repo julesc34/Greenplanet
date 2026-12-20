@@ -413,3 +413,37 @@ struct BirthCameraTests {
         #expect(camera.effective(fit: fitB, now: reference.addingTimeInterval(3)) == fitA)
     }
 }
+
+@Suite("One-finger slide")
+struct SlideTests {
+    let fit = ViewTransform(center: .zero, scale: 300, viewSize: SIMD2(390, 844))
+
+    @Test func flingGlidesThenStopsWithoutJump() {
+        var camera = CameraState()
+        camera.beginInteraction(current: fit)
+        camera.pan(by: SIMD2(-60, 0), fit: fit)
+        let atRelease = camera.effective(fit: fit, now: reference)
+        camera.endInteraction(now: reference, velocity: SIMD2(-1_200, 0)) // finger flung to the left
+        // No jump at release.
+        #expect(camera.effective(fit: fit, now: reference).center.distance(to: atRelease.center) < 1e-12)
+        // Keeps moving the same way (content goes left: centre goes right), slower and slower.
+        let a = camera.effective(fit: fit, now: reference.addingTimeInterval(0.1)).center.x
+        let b = camera.effective(fit: fit, now: reference.addingTimeInterval(0.2)).center.x
+        let c = camera.effective(fit: fit, now: reference.addingTimeInterval(3)).center.x
+        let d = camera.effective(fit: fit, now: reference.addingTimeInterval(4)).center.x
+        #expect(a > atRelease.center.x && b > a)
+        #expect(b - a < a - atRelease.center.x)
+        #expect(abs(d - c) * fit.scale < 0.1) // settled: under 0.1 pt in the last second
+        // Total glide = v × τ (in view points), about 420 pt here.
+        #expect(abs((d - atRelease.center.x) * fit.scale - 1_200 * CameraState.momentumTimeConstant) < 1)
+    }
+
+    @Test func newTouchStopsTheGlideWhereItIs() {
+        var camera = CameraState()
+        camera.beginInteraction(current: fit)
+        camera.endInteraction(now: reference, velocity: SIMD2(0, 900))
+        let mid = camera.effective(fit: fit, now: reference.addingTimeInterval(0.15))
+        camera.beginInteraction(current: mid)
+        #expect(camera.effective(fit: fit, now: reference.addingTimeInterval(1)) == mid)
+    }
+}

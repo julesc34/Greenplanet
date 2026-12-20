@@ -1,8 +1,9 @@
 import CoreHaptics
 import ExistCore
 
-/// The feel of a birth: a continuous crescendo while holding, a faint tick when the light
-/// is ready (minimum hold reached), and a soft "pop" when it is born.
+/// The feel of a birth: a continuous vibration that keeps growing stronger while holding
+/// (up to full power), a tick when the light is ready (minimum hold reached), and a
+/// strong "pop" when it is born.
 /// Silent on devices without a Taptic Engine and in the Simulator.
 @MainActor
 final class BirthHaptics {
@@ -30,29 +31,32 @@ final class BirthHaptics {
             try engine.start()
             let minimum = Engine.Tuning.minimumHold
             let maximum = Engine.Tuning.maximumHold
+            // One continuous rumble, felt from the first instant and growing to the strongest
+            // the Taptic Engine can give; it stays at full power while the finger stays.
             let crescendo = CHHapticEvent(
                 eventType: .hapticContinuous,
                 parameters: [
-                    CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.8),
-                    CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.15),
+                    CHHapticEventParameter(parameterID: .hapticIntensity, value: 1.0),
+                    CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.2),
                 ],
                 relativeTime: 0,
-                duration: maximum + 2
+                duration: 30 // the longest continuous event Core Haptics accepts
             )
             let ready = CHHapticEvent(
                 eventType: .hapticTransient,
                 parameters: [
-                    CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.35),
-                    CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.3),
+                    CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.7),
+                    CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.5),
                 ],
                 relativeTime: minimum
             )
             let intensity = CHHapticParameterCurve(
                 parameterID: .hapticIntensityControl,
                 controlPoints: [
-                    .init(relativeTime: 0, value: 0.06),
-                    .init(relativeTime: minimum, value: 0.28),
-                    .init(relativeTime: maximum, value: 0.85),
+                    .init(relativeTime: 0, value: 0.22),
+                    .init(relativeTime: minimum, value: 0.42),
+                    .init(relativeTime: (minimum + maximum) / 2, value: 0.7),
+                    .init(relativeTime: maximum, value: 1.0),
                 ],
                 relativeTime: 0
             )
@@ -60,7 +64,7 @@ final class BirthHaptics {
                 parameterID: .hapticSharpnessControl,
                 controlPoints: [
                     .init(relativeTime: 0, value: 0),
-                    .init(relativeTime: maximum, value: 0.3),
+                    .init(relativeTime: maximum, value: 0.45),
                 ],
                 relativeTime: 0
             )
@@ -81,8 +85,8 @@ final class BirthHaptics {
             let pop = CHHapticEvent(
                 eventType: .hapticTransient,
                 parameters: [
-                    CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.9),
-                    CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.55),
+                    CHHapticEventParameter(parameterID: .hapticIntensity, value: 1.0),
+                    CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.7),
                 ],
                 relativeTime: 0
             )

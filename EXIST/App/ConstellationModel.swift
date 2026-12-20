@@ -21,6 +21,8 @@ struct RenderFrame {
     let exposure: Double
     let hold: HoldState?
     let now: Date
+    /// Shockwaves around newborn lights (off with Reduce Motion and in exports).
+    var birthWaves = false
 }
 
 struct ExportPayload: Identifiable {
@@ -85,7 +87,8 @@ final class ConstellationModel {
             zoom: RenderStyle.zoomFactor(scale: transform.scale, viewSize: size),
             exposure: RenderStyle.exposure(worldPoints: scene.positions, scale: transform.scale),
             hold: hold,
-            now: now
+            now: now,
+            birthWaves: options.birth == .bloom
         )
     }
 
@@ -214,8 +217,9 @@ final class ConstellationModel {
         camera.pan(by: SIMD2<Double>(translation), fit: fit)
     }
 
-    func navigationEnded(now: Date) {
-        camera.endInteraction(now: now)
+    /// - Parameter velocity: finger velocity at release (points per second), for inertia.
+    func navigationEnded(velocity: CGPoint, now: Date) {
+        camera.endInteraction(now: now, velocity: SIMD2<Double>(velocity))
     }
 
     func returnHome(now: Date) {

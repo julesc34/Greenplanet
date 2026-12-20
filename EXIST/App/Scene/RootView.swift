@@ -104,7 +104,7 @@ struct RootView: View {
             navigationBegan: { model.navigationBegan(viewSize: size, now: .now) },
             pinched: { model.pinched(by: $0, around: $1, viewSize: size, now: .now) },
             panned: { model.panned(by: $0, viewSize: size, now: .now) },
-            navigationEnded: { model.navigationEnded(now: .now) },
+            navigationEnded: { model.navigationEnded(velocity: $0, now: .now) },
             doubleTapped: { model.returnHome(now: .now) },
             swipedUpFromBottom: { model.showInfo() },
             exportRequested: { model.requestExport(viewSize: size) }

@@ -87,17 +87,55 @@ enum ConstellationRenderer {
         }
         context.opacity = 1
 
-        // 3. The light being called under the finger.
+        // 3. Birth shockwaves: they leave each newborn light and follow it while the camera glides.
+        if frame.birthWaves {
+            for star in stars where star.age < birthWaveDuration {
+                let t = star.age / birthWaveDuration
+                let w = 1 - pow(1 - t, 3) // fast, then slowing down
+                drawWave(
+                    at: transform.toView(star.position),
+                    radius: 16 + (110 + 170 * star.intensity) * w,
+                    thickness: 6 + 22 * (1 - w),
+                    opacity: pow(1 - t, 2) * (0.3 + 0.45 * star.intensity),
+                    color: Color(star.color), in: &context
+                )
+            }
+            context.opacity = 1
+        }
+
+        // 4. The light being called under the finger.
         if let hold = frame.hold {
             drawHold(hold, now: frame.now, glow: &glow, in: &context)
         }
     }
 
     /// The light being called. A fingertip hides ~20 pt around the touch point, so the visible
-    /// signal lives *around* the finger: a wide aura, a ring of light slowly gathering inwards
-    /// (never smaller than the fingertip) and a few motes spiralling towards the point.
+    /// signal lives *around* the finger: a wide aura, shockwaves leaving the finger faster and
+    /// brighter as the light charges, and a few motes spiralling towards the point.
     /// The point itself (where the light will be born) never moves.
     /// Same drawing as the web mock-up (Maquette/index.html, drawHold).
+    /// A soft, thick ring of light: a shockwave.
+    static func drawWave(at center: SIMD2<Double>, radius: Double, thickness: Double, opacity: Double, color: Color, in context: inout GraphicsContext) {
+        guard opacity > 0.003, radius > 0 else { return }
+        let outer = radius + thickness
+        let inner = max(0, radius - thickness)
+        context.opacity = 1
+        context.fill(
+            Path(ellipseIn: CGRect(x: center.x - outer, y: center.y - outer, width: 2 * outer, height: 2 * outer)),
+            with: .radialGradient(
+                Gradient(stops: [
+                    .init(color: color.opacity(0), location: 0),
+                    .init(color: color.opacity(opacity), location: 0.5),
+                    .init(color: color.opacity(0), location: 1),
+                ]),
+                center: center.cgPoint, startRadius: inner, endRadius: outer
+            )
+        )
+    }
+
+    /// Duration of the shockwave that leaves a newborn light.
+    static let birthWaveDuration: TimeInterval = 1.1
+
     private static func drawHold(_ hold: HoldState, now: Date, glow: inout GraphicsContext.ResolvedImage, in context: inout GraphicsContext) {
         let minimum = Engine.Tuning.minimumHold
         let elapsed = max(0, now.timeIntervalSince(hold.start))
@@ -115,13 +153,18 @@ enum ConstellationRenderer {
         context.opacity = (0.10 + 0.28 * eased + 0.25 * pulse) * fadeIn
         context.draw(glow, in: CGRect(x: v.x - aura, y: v.y - aura, width: 2 * aura, height: 2 * aura))
 
-        // 2. Gathering ring: contracts from 84 pt to 42 pt (always outside the fingertip), brightens; flashes once when ready.
-        let ring = 84 - 42 * eased
-        context.opacity = min(1, (0.12 + 0.4 * eased) * fadeIn + 0.4 * pulse)
-        context.stroke(
-            Path(ellipseIn: CGRect(x: v.x - ring, y: v.y - ring, width: 2 * ring, height: 2 * ring)),
-            with: .color(warm), lineWidth: 0.7
-        )
+        // 2. Shockwaves: thick, soft waves leaving the finger, more and more often and brighter
+        //    as the light charges. They start outside the fingertip.
+        let wavePhase = elapsed * (1.1 + 1.3 * eased)
+        for index in 0..<2 {
+            var w = wavePhase + Double(index) / 2
+            w -= w.rounded(.down)
+            drawWave(
+                at: v, radius: 30 + 110 * w, thickness: 10 + 16 * eased,
+                opacity: min(1, pow(1 - w, 1.5) * (0.18 + 0.5 * eased) * fadeIn + 0.35 * pulse * (1 - w)),
+                color: warm, in: &context
+            )
+        }
 
         // 3. Motes spiralling in.
         let count = 7
