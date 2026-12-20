@@ -90,8 +90,6 @@ public enum Engine {
         public static let linkRadius: Double = 0.22
         /// A session's thread is not drawn across the sky: beyond this distance, no session link.
         public static let sessionLinkMaxDistance: Double = 0.35
-        /// Particles never go beyond this radius.
-        public static let softEdge: Double = 0.94
         /// One full turn of the constellation, in seconds (≈ 7 months).
         public static let rotationPeriod: TimeInterval = 210 * 86_400
         /// Inner regions turn slightly faster than outer ones (a galaxy-like shear).
@@ -114,10 +112,10 @@ public enum Engine {
         return 0.15 + 0.85 * eased
     }
 
-    /// Creates a new particle born at `date`, where the person touched (`intention`, world space
-    /// *as currently displayed*).
+    /// Creates a new particle born at `date`, exactly where the person released their finger
+    /// (`intention`, world space *as displayed at that instant*).
     ///
-    /// - The final position is the intention plus a small seeded offset, kept inside the world disk.
+    /// - No offset, no clamping: whatever the zoom, the light is born precisely under the finger.
     /// - The particle is linked to the previous one if it belongs to the same session, and maybe
     ///   to its nearest neighbour.
     public static func makeParticle(
@@ -131,15 +129,8 @@ public enum Engine {
     ) -> Particle {
         let t = date.timeIntervalSinceReferenceDate
 
-        // 1. Position: intention + small generative offset, softly kept inside the disk.
-        let angle = Hash.range(seed, 1, 0, 2 * .pi)
-        let distance = Hash.range(seed, 2, 0.008, 0.035)
-        var point = intention + SIMD2(cos(angle), sin(angle)) * distance
-        let radius = point.length
-        if radius > Tuning.softEdge {
-            let pulledIn = Tuning.softEdge - Hash.range(seed, 3, 0, 0.08)
-            point = point / radius * pulledIn
-        }
+        // 1. Position: exactly the intention. (Seed salts 1–3 are deliberately left unused.)
+        let point = intention
 
         // 2. Store the anchor *before* rotation, so that at birth the light is exactly here.
         let anchor = point.rotated(by: -rotationAngle(radius: point.length, at: t))

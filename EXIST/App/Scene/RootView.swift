@@ -103,7 +103,7 @@ struct RootView: View {
             holdCancelled: { model.holdCancelled() },
             navigationBegan: { model.navigationBegan(viewSize: size, now: .now) },
             pinched: { model.pinched(by: $0, around: $1, viewSize: size, now: .now) },
-            panned: { model.panned(by: $0) },
+            panned: { model.panned(by: $0, viewSize: size, now: .now) },
             navigationEnded: { model.navigationEnded(now: .now) },
             doubleTapped: { model.returnHome(now: .now) },
             swipedUpFromBottom: { model.showInfo() },

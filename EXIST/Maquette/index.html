@@ -134,7 +134,7 @@ const SLIDERS = [
   ['agingFloor', 'Éclat minimal des anciennes', 0.2, 1, 0.01, v => Math.round(v * 100) + ' %'],
   ['periodDays', 'Un tour complet en', 20, 720, 10, v => v.toFixed(0) + ' jours'],
 ];
-const TUNING = { minHold: 0.8, maxHold: 4, sessionGap: 600, linkRadius: 0.22, sessionLinkMax: 0.35, softEdge: 0.94, shear: 0.08, agingDays: 45, linkTrace: 2.2 };
+const TUNING = { minHold: 0.8, maxHold: 4, sessionGap: 600, linkRadius: 0.22, sessionLinkMax: 0.35, shear: 0.08, agingDays: 45, linkTrace: 2.2 };
 let T = { ...DEFAULTS };
 
 // ---------- Palette (Palette.swift) ----------
@@ -193,10 +193,8 @@ function intensityForHold(dur) {
 }
 let idCounter = 0;
 function makeParticle(ix, iy, t, intensity, hour, existing, seed, id) {
-  const ang = hrange(seed, 1, 0, TAU), dist = hrange(seed, 2, 0.008, 0.035);
-  let x = ix + Math.cos(ang) * dist, y = iy + Math.sin(ang) * dist;
-  const r = len(x, y);
-  if (r > TUNING.softEdge) { const k = (TUNING.softEdge - hrange(seed, 3, 0, 0.08)) / r; x *= k; y *= k; }
+  // Exactly where the finger was released: no offset, no clamping, whatever the zoom.
+  const x = ix, y = iy;
   const [ax, ay] = rot(x, y, -rotationAngle(len(x, y), t));
   const links = [];
   const prev = existing[existing.length - 1];
@@ -268,30 +266,47 @@ const toView = (tr, x, y) => [tr.w / 2 + (x - tr.cx) * tr.s, tr.h / 2 + (y - tr.
 const toWorld = (tr, vx, vy) => [tr.cx + (vx - tr.w / 2) / tr.s, tr.cy + (vy - tr.h / 2) / tr.s];
 function interp(a, b, t) {
   t = clamp(t, 0, 1);
+  if (t === 0) return { ...a, w: b.w, h: b.h };
+  if (t === 1) return b;
   return { cx: lerp(a.cx, b.cx, t), cy: lerp(a.cy, b.cy, t), s: Math.exp(lerp(Math.log(a.s), Math.log(b.s), t)), w: b.w, h: b.h };
 }
+// Quintic smootherstep: zero speed and zero acceleration at both ends.
+const easeInOut = x => { const t = clamp(x, 0, 1); return t * t * t * (t * (6 * t - 15) + 10); };
 const camera = {
   user: null, releaseStart: Infinity, releaseDuration: 6,
-  effective(f, now) {
+  frozen: null, from: null, fromStart: -Infinity, fromDuration: 1.8,
+  settled(f, now) {
     if (!this.user) return f;
     const u = { ...this.user, w: f.w, h: f.h };
     if (now < this.releaseStart) return u;
-    const t = smooth(0, this.releaseDuration, now - this.releaseStart);
+    const t = easeInOut((now - this.releaseStart) / this.releaseDuration);
     return t >= 1 ? f : interp(u, f, t);
   },
-  begin(current) { this.user = { ...current }; this.releaseStart = Infinity; },
+  effective(f, now) {
+    if (this.frozen) return { ...this.frozen, w: f.w, h: f.h };   // nothing moves under the finger
+    const target = this.settled(f, now);
+    if (!this.from) return target;
+    const p = (now - this.fromStart) / this.fromDuration;
+    if (p >= 1) { this.from = null; return target; }
+    return interp({ ...this.from, w: f.w, h: f.h }, target, easeInOut(p)); // the camera glides, lights stay
+  },
+  freeze(current) { this.frozen = { ...current }; },
+  unfreeze(now) { if (!this.frozen) return; this.glide(this.frozen, now); this.frozen = null; },
+  glide(current, now, duration = 1.8) { this.from = { ...current }; this.fromStart = now; this.fromDuration = duration; },
+  begin(current) { this.frozen = null; this.from = null; this.user = { ...current }; this.releaseStart = Infinity; },
   end(now) { this.releaseStart = now + 20; this.releaseDuration = 6; },
-  home(current, now) { this.user = { ...current }; this.releaseStart = now; this.releaseDuration = 0.9; },
+  home(current, now) { this.frozen = null; this.from = null; this.user = { ...current }; this.releaseStart = now; this.releaseDuration = 0.9; },
   zoom(factor, fx, fy, f) {
     const u = this.user; if (!u) return;
     const target = clamp(u.s * factor, f.s * 0.5, f.s * 40);
     const [wx, wy] = toWorld(u, fx, fy);
     u.s = target; u.cx = wx - (fx - u.w / 2) / u.s; u.cy = wy - (fy - u.h / 2) / u.s;
   },
-  pan(dx, dy) {
+  pan(dx, dy, f) {
     const u = this.user; if (!u) return;
     u.cx -= dx / u.s; u.cy -= dy / u.s;
-    const r = len(u.cx, u.cy); if (r > 1.4) { u.cx *= 1.4 / r; u.cy *= 1.4 / r; }
+    const limit = 0.5 + Math.max(f.w, f.h) / 2 / f.s, ox = u.cx - f.cx, oy = u.cy - f.cy, r = len(ox, oy);
+    if (r > limit) { u.cx = f.cx + ox / r * limit; u.cy = f.cy + oy / r * limit; }
   },
 };
 
@@ -375,16 +390,28 @@ function draw(ctx, W, H, scene, tr, zoomK, hold, now) {
     ctx.beginPath(); ctx.arc(vx, vy, core, 0, TAU); ctx.fill();
   }
 
-  // the light being called under the finger
+  // the light being called: drawn AROUND the finger (a fingertip hides ~20 pt),
+  // while the birth point itself never moves (ConstellationRenderer.drawHold)
   if (hold) {
-    const el = Math.max(0, now - hold.start);
-    const pr = smooth(0, TUNING.maxHold, el), eased = 1 - (1 - pr) ** 2, ready = el >= TUNING.minHold;
-    const r = 10 + 46 * eased;
-    ctx.globalAlpha = 0.12 + 0.4 * eased + (ready ? 0.12 : 0);
-    ctx.drawImage(holdSprite(), hold.vx - r, hold.vy - r, 2 * r, 2 * r);
+    const el = Math.max(0, now - hold.start), min = TUNING.minHold;
+    const pr = smooth(0, TUNING.maxHold, el), eased = 1 - (1 - pr) ** 2, ready = el >= min;
+    const pulse = ready ? Math.exp(-(el - min) / 0.35) : 0, fadeIn = smooth(0, 0.25, el);
+    const aura = 46 + 64 * eased;
+    ctx.globalAlpha = (0.10 + 0.28 * eased + 0.25 * pulse) * fadeIn;
+    ctx.drawImage(holdSprite(), hold.vx - aura, hold.vy - aura, 2 * aura, 2 * aura);
+    const ring = 84 - 42 * eased;
+    ctx.globalAlpha = Math.min(1, (0.12 + 0.4 * eased) * fadeIn + 0.4 * pulse);
+    ctx.strokeStyle = 'rgb(255,242,224)'; ctx.lineWidth = 0.7;
+    ctx.beginPath(); ctx.arc(hold.vx, hold.vy, ring, 0, TAU); ctx.stroke();
+    ctx.fillStyle = 'rgb(255,242,224)';
+    for (let i = 0; i < 7; i++) {
+      let ph = el * 0.55 + i / 7; ph -= Math.floor(ph);
+      const r = 42 + 64 * (1 - ph), an = i * TAU / 7 + el * 0.9 + ph * 1.2;
+      ctx.globalAlpha = Math.sin(Math.PI * ph) * (0.25 + 0.5 * eased) * fadeIn;
+      ctx.beginPath(); ctx.arc(hold.vx + Math.cos(an) * r, hold.vy + Math.sin(an) * r, 1.2, 0, TAU); ctx.fill();
+    }
     if (ready) {
-      ctx.globalAlpha = smooth(TUNING.minHold, TUNING.minHold + 0.4, el);
-      ctx.fillStyle = 'rgb(255,245,230)';
+      ctx.globalAlpha = smooth(min, min + 0.4, el);
       ctx.beginPath(); ctx.arc(hold.vx, hold.vy, 0.8 + 1.4 * eased, 0, TAU); ctx.fill();
     }
   }
@@ -516,9 +543,9 @@ function giveBirth(wx, wy, intensity) {
 
 // ---------- Gestures (GestureLayer.swift) ----------
 const pointers = new Map();
-let holdTimer = null, exportTimer = null, nav = null, lastTap = null, single = null;
+let holdTimer = null, exportTimer = null, nav = null, lastTap = null, single = null, lastBirth = null;
 const hintEl = document.getElementById('hint'), infoEl = document.getElementById('info');
-function cancelHold() { hold = null; }
+function cancelHold() { if (hold) camera.unfreeze(realNow()); hold = null; }
 function startNav() {
   clearTimeout(holdTimer); holdTimer = null; cancelHold(); single = null;
   const [a, b] = [...pointers.values()];
@@ -538,9 +565,8 @@ sky.addEventListener('pointerdown', e => {
       holdTimer = null;
       if (pointers.size !== 1 || !single || single.moved > 24) return;
       const pt = [...pointers.values()][0];
-      const { tr } = currentTransform();
-      const [wx, wy] = toWorld(tr, pt.x, pt.y);
-      hold = { start: realNow(), vx: pt.x, vy: pt.y, wx, wy };
+      camera.freeze(currentTransform().tr);
+      hold = { start: realNow(), sx: pt.x, sy: pt.y, vx: pt.x, vy: pt.y };
     }, 120);
   } else if (pointers.size === 2) startNav();
 });
@@ -549,13 +575,16 @@ sky.addEventListener('pointermove', e => {
   p.x = e.clientX; p.y = e.clientY;
   if (pointers.size === 1 && single) {
     single.moved = Math.max(single.moved, len(p.x - single.x0, p.y - single.y0));
-    if (hold && len(p.x - hold.vx, p.y - hold.vy) > 40) cancelHold();
+    if (hold) {
+      if (len(p.x - hold.sx, p.y - hold.sy) > 40) cancelHold();
+      else { hold.vx = p.x; hold.vy = p.y; }
+    }
   } else if (pointers.size === 2 && nav) {
     const [a, b] = [...pointers.values()];
     const d = len(a.x - b.x, a.y - b.y), cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
     const { f } = currentTransform();
     if (nav.d > 0) camera.zoom(d / nav.d, cx, cy, f);
-    camera.pan(cx - nav.cx, cy - nav.cy);
+    camera.pan(cx - nav.cx, cy - nav.cy, f);
     nav.d = d; nav.cx = cx; nav.cy = cy;
   }
 });
@@ -566,8 +595,15 @@ function pointerEnd(e) {
   if (pointers.size > 0) return;
   if (hold) {
     const h = hold; hold = null;
-    const intensity = e.type === 'pointercancel' ? null : intensityForHold(realNow() - h.start);
-    if (intensity !== null) giveBirth(h.wx, h.wy, intensity);
+    const now = realNow();
+    const intensity = e.type === 'pointercancel' ? null : intensityForHold(now - h.start);
+    if (intensity !== null && camera.frozen) {
+      // The frozen view is exactly what is on screen: the light is born under the finger.
+      const [wx, wy] = toWorld({ ...camera.frozen, w: W, h: H }, h.vx, h.vy);
+      giveBirth(wx, wy, intensity);
+      lastBirth = { id: particles[particles.length - 1].id, vx: h.vx, vy: h.vy, at: now };
+    }
+    camera.unfreeze(now);                      // then the camera glides; the light stays
   } else if (single) {
     clearTimeout(holdTimer); holdTimer = null;
     const dt = performance.now() - single.t0, dx = e.clientX - single.x0, dy = single.y0 - e.clientY;
@@ -707,6 +743,15 @@ window.EXIST = {
     return url;
   },
   synthetic, makeParticle, intensityForHold,
+  // Read-only probes for automated checks.
+  probe() {
+    const now = realNow(), t = vNow();
+    const scene = evaluate(particles, t, { motion: false, birth: 'instant' });
+    const tr = camera.effective(automaticFit(scene, now, options().motion), now);
+    const at = id => { const s = scene.stars.find(x => x.p.id === id); return s ? toView(tr, s.x, s.y) : null; };
+    return { count: particles.length, scale: tr.s, lastBirth, lastBirthOnScreen: lastBirth && at(lastBirth.id),
+             firstOnScreen: particles.length ? at(particles[0].id) : null, frozen: !!camera.frozen };
+  },
 };
 
 requestAnimationFrame(frame);

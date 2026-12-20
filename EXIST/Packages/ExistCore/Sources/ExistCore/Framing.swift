@@ -42,6 +42,8 @@ public struct ViewTransform: Sendable, Equatable {
     /// Interpolates centre linearly and scale geometrically (zooms feel even).
     public static func interpolate(_ a: ViewTransform, _ b: ViewTransform, _ t: Double) -> ViewTransform {
         let t = clamp(t, 0, 1)
+        if t == 0 { return ViewTransform(center: a.center, scale: a.scale, viewSize: b.viewSize) }
+        if t == 1 { return b }
         let scale = exp(lerp(log(a.scale), log(b.scale), t))
         return ViewTransform(center: a.center + (b.center - a.center) * t, scale: scale, viewSize: b.viewSize)
     }

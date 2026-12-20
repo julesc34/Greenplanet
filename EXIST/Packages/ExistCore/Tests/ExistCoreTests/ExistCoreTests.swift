@@ -56,13 +56,22 @@ struct EngineTests {
         let t = p.createdAt.timeIntervalSinceReferenceDate
         let still = Engine.position(of: p, at: t, motion: false)
         let moving = Engine.position(of: p, at: t, motion: true)
-        #expect(still.distance(to: intention) < 0.04)  // only the small generative offset
+        #expect(still.distance(to: intention) < 1e-9)  // exactly where it was placed
         #expect(still.distance(to: moving) < 1e-9)     // the wobble starts at zero
     }
 
-    @Test func particlesStayInsideTheWorldDisk() {
-        let p = particle(0, at: SIMD2(5, 5))
-        #expect(p.anchor.length <= Engine.Tuning.softEdge + 1e-9)
+    /// The light appears exactly under the finger at every zoom level, even far from the group.
+    @Test(arguments: [0.5, 1.0, 3.0, 40.0])
+    func birthKeepsItsExactScreenPosition(zoom: Double) {
+        let fit = ViewTransform(center: SIMD2(0.05, -0.1), scale: 300, viewSize: SIMD2(390, 844))
+        let view = fit.zoomed(by: zoom, around: SIMD2(195, 422))
+        for finger in [SIMD2(8.0, 422), SIMD2(382, 40), SIMD2(195, 830), SIMD2(201.5, 433.25)] {
+            let world = view.toWorld(finger)
+            let p = particle(0, at: world)
+            let t = p.createdAt.timeIntervalSinceReferenceDate
+            let shown = view.toView(Engine.position(of: p, at: t, motion: true))
+            #expect(shown.distance(to: finger) < 1e-6)
+        }
     }
 
     @Test func constellationSlowlyTurns() {
@@ -321,9 +330,86 @@ struct CameraTests {
     @Test func doubleTapReturnsQuickly() {
         var camera = CameraState()
         camera.beginInteraction(current: fit)
-        camera.pan(by: SIMD2(100, 0))
+        camera.pan(by: SIMD2(100, 0), fit: fit)
         let current = camera.effective(fit: fit, now: reference)
         camera.returnHome(current: current, now: reference)
         #expect(camera.effective(fit: fit, now: reference.addingTimeInterval(1)) == fit)
+    }
+}
+
+@Suite("Camera after a birth")
+struct BirthCameraTests {
+    let size = SIMD2(390.0, 844.0)
+
+    /// Fit before and after a far-away birth: the automatic framing changes a lot.
+    func fits(zoom: Double) -> (before: ViewTransform, after: ViewTransform, shown: ViewTransform, star: Particle, finger: SIMD2<Double>) {
+        let existing = Synthetic.generate(count: 60, days: 20, end: reference, seed: 4).particles
+        let t = reference.addingTimeInterval(60)
+        let before = Framing.fit(Engine.evaluate(existing, at: t, options: .still).positions, viewSize: size)
+        let shown = before.zoomed(by: zoom, around: size / 2)
+        let finger = SIMD2(12.0, 120.0) // far on the side
+        let star = Engine.makeParticle(intention: shown.toWorld(finger), at: t, intensity: 0.5, birthHour: 22, existing: existing, seed: 77)
+        let after = Framing.fit(Engine.evaluate(existing + [star], at: t, options: .still).positions, viewSize: size)
+        return (before, after, shown, star, finger)
+    }
+
+    @Test(arguments: [0.5, 1.0, 6.0])
+    func nothingJumpsAndTheCameraGlidesSmoothly(zoom: Double) {
+        let f = fits(zoom: zoom)
+        let t = reference.addingTimeInterval(60)
+        var camera = CameraState()
+        if zoom != 1 { camera.beginInteraction(current: f.before); camera.user = f.shown; camera.endInteraction(now: t.addingTimeInterval(-5)) }
+        let onScreen = camera.effective(fit: f.before, now: t)
+        // Finger down: freeze. Finger up: birth, then glide to the new framing.
+        camera.freeze(current: onScreen)
+        camera.unfreeze(now: t)
+
+        // 1. At the instant of birth nothing has moved: same view, star exactly under the finger.
+        let first = camera.effective(fit: f.after, now: t)
+        #expect(first.center.distance(to: onScreen.center) < 1e-12 && abs(first.scale - onScreen.scale) < 1e-9)
+        let starAt = { (d: Date) in camera.effective(fit: f.after, now: d).toView(Engine.position(of: f.star, at: d.timeIntervalSinceReferenceDate, motion: false)) }
+        #expect(starAt(t).distance(to: f.finger) < 1e-6)
+
+        // 2. The glide is smooth: slow start, slow end, no step bigger than a calm frame.
+        var steps: [Double] = []
+        var previous = starAt(t)
+        for frame in 1...120 { // 2 s at 60 fps
+            let d = t.addingTimeInterval(Double(frame) / 60)
+            let p = starAt(d)
+            steps.append(p.distance(to: previous))
+            previous = p
+        }
+        let maxStep = steps.max() ?? 0
+        if zoom == 1 {
+            // Automatic framing: the camera glides to include the newcomer.
+            #expect(maxStep > 1)                                // it does move…
+            #expect(steps.first! < maxStep * 0.05)              // …easing in
+            #expect(steps[106] < maxStep * 0.05)                // …easing out (frame 107 ≈ 1.78 s)
+            #expect(steps.allSatisfy { $0 < 40 })               // never a jump
+        } else {
+            // The person's own zoom is respected: nothing moves at all.
+            #expect(maxStep < 0.01)
+        }
+
+        // 3. At the end the camera rests on its target; the star kept its world place throughout.
+        let end = t.addingTimeInterval(2)
+        let expected = zoom == 1 ? f.after : f.shown
+        #expect(camera.effective(fit: f.after, now: end).center.distance(to: expected.center) < 1e-9)
+    }
+
+    @Test func easeInOutHasSoftEnds() {
+        #expect(CameraState.easeInOut(0) == 0 && CameraState.easeInOut(1) == 1)
+        #expect(abs(CameraState.easeInOut(0.5) - 0.5) < 1e-12)
+        #expect(CameraState.easeInOut(0.02) < 0.001)
+        #expect(CameraState.easeInOut(0.98) > 0.999)
+    }
+
+    @Test func frozenCameraDoesNotMoveDuringTheGesture() {
+        let fitA = ViewTransform(center: .zero, scale: 300, viewSize: size)
+        let fitB = ViewTransform(center: SIMD2(0.3, 0.1), scale: 200, viewSize: size)
+        var camera = CameraState()
+        camera.freeze(current: fitA)
+        #expect(camera.effective(fit: fitB, now: reference) == fitA)
+        #expect(camera.effective(fit: fitB, now: reference.addingTimeInterval(3)) == fitA)
     }
 }

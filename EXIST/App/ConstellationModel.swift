@@ -3,12 +3,14 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-/// A birth gesture in progress.
+/// A birth gesture in progress. Everything is in view space: the camera is frozen during the
+/// gesture, so the light is born exactly under the finger, whatever the zoom.
 struct HoldState: Equatable {
     let start: Date
-    let viewPoint: SIMD2<Double>
-    /// Where the light will be born, in world space, frozen when the finger lands.
-    let worldPoint: SIMD2<Double>
+    /// Where the finger landed (the gesture is cancelled if it slides more than 40 pt away).
+    let startPoint: SIMD2<Double>
+    /// Where the finger is now: the light will be born here.
+    var viewPoint: SIMD2<Double>
 }
 
 /// Everything the renderer needs for one frame.
@@ -109,32 +111,43 @@ final class ConstellationModel {
         let size = SIMD2<Double>(viewSize)
         lastViewSize = size
         let view = SIMD2<Double>(point)
-        let world = currentTransform(viewSize: size, now: now).transform.toWorld(view)
-        hold = HoldState(start: now, viewPoint: view, worldPoint: world)
+        // Freeze exactly what is on screen: nothing moves under the finger during the gesture.
+        camera.freeze(current: currentTransform(viewSize: size, now: now).transform)
+        hold = HoldState(start: now, startPoint: view, viewPoint: view)
         haptics.beginHold()
     }
 
     /// The finger slid away: the gesture is not a birth.
     func holdMoved(to point: CGPoint) {
-        guard let hold else { return }
-        if SIMD2<Double>(point).distance(to: hold.viewPoint) > 40 { holdCancelled() }
+        guard hold != nil else { return }
+        let view = SIMD2<Double>(point)
+        if view.distance(to: hold!.startPoint) > 40 { holdCancelled(); return }
+        hold!.viewPoint = view
     }
 
     func holdEnded(now: Date) {
         guard let hold else { return }
         self.hold = nil
-        guard let intensity = Engine.intensity(forHold: now.timeIntervalSince(hold.start)) else {
+        guard let intensity = Engine.intensity(forHold: now.timeIntervalSince(hold.start)),
+              let shown = camera.frozen else {
             haptics.endHold(born: false) // released too early: the glow just fades, no message
+            camera.unfreeze(now: now)
             return
         }
         haptics.endHold(born: true)
-        giveBirth(at: hold.worldPoint, intensity: intensity, now: now)
+        // The frozen view is exactly what is displayed: the light is born under the finger.
+        var view = shown
+        view.viewSize = lastViewSize
+        giveBirth(at: view.toWorld(hold.viewPoint), intensity: intensity, now: now)
+        // Then the camera (never the light) glides softly to its new framing.
+        camera.unfreeze(now: now)
     }
 
     func holdCancelled() {
         guard hold != nil else { return }
         hold = nil
         haptics.endHold(born: false)
+        camera.unfreeze(now: .now)
     }
 
     /// VoiceOver action: the hold gesture is hard to perform with VoiceOver on.
@@ -149,7 +162,9 @@ final class ConstellationModel {
         }
         let angle = Double.random(in: 0..<(2 * .pi), using: &random)
         let point = anchor + SIMD2(cos(angle), sin(angle)) * Double.random(in: 0.04...0.12, using: &random)
+        let shown = currentTransform(viewSize: lastViewSize, now: now).transform
         giveBirth(at: point, intensity: 0.6, now: now)
+        camera.glide(from: shown, now: now)
         UIAccessibility.post(notification: .announcement, argument: "Une lumière est née.")
     }
 
@@ -194,8 +209,9 @@ final class ConstellationModel {
         camera.zoom(by: Double(factor), around: SIMD2<Double>(focus), fit: fit)
     }
 
-    func panned(by translation: CGPoint) {
-        camera.pan(by: SIMD2<Double>(translation))
+    func panned(by translation: CGPoint, viewSize: CGSize, now: Date) {
+        let fit = currentTransform(viewSize: SIMD2<Double>(viewSize), now: now).fit
+        camera.pan(by: SIMD2<Double>(translation), fit: fit)
     }
 
     func navigationEnded(now: Date) {

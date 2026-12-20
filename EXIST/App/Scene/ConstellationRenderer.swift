@@ -93,22 +93,52 @@ enum ConstellationRenderer {
         }
     }
 
+    /// The light being called. A fingertip hides ~20 pt around the touch point, so the visible
+    /// signal lives *around* the finger: a wide aura, a ring of light slowly gathering inwards
+    /// (never smaller than the fingertip) and a few motes spiralling towards the point.
+    /// The point itself (where the light will be born) never moves.
+    /// Same drawing as the web mock-up (Maquette/index.html, drawHold).
     private static func drawHold(_ hold: HoldState, now: Date, glow: inout GraphicsContext.ResolvedImage, in context: inout GraphicsContext) {
+        let minimum = Engine.Tuning.minimumHold
         let elapsed = max(0, now.timeIntervalSince(hold.start))
         let progress = smoothstep(0, Engine.Tuning.maximumHold, elapsed)
-        let ready = elapsed >= Engine.Tuning.minimumHold
         let eased = 1 - pow(1 - progress, 2)
-        let radius = 10 + 46 * eased
+        let ready = elapsed >= minimum
+        let pulse = ready ? exp(-(elapsed - minimum) / 0.35) : 0   // "the light is ready"
+        let fadeIn = smoothstep(0, 0.25, elapsed)
         let v = hold.viewPoint
-        let warm = Color(.sRGB, red: 1, green: 0.96, blue: 0.9, opacity: 1)
+        let warm = Color(.sRGB, red: 1, green: 0.95, blue: 0.88, opacity: 1)
 
+        // 1. Aura, wider than the fingertip.
+        let aura = 46 + 64 * eased
         glow.shading = .color(warm)
-        context.opacity = 0.12 + 0.4 * eased + (ready ? 0.12 : 0)
-        context.draw(glow, in: CGRect(x: v.x - radius, y: v.y - radius, width: 2 * radius, height: 2 * radius))
+        context.opacity = (0.10 + 0.28 * eased + 0.25 * pulse) * fadeIn
+        context.draw(glow, in: CGRect(x: v.x - aura, y: v.y - aura, width: 2 * aura, height: 2 * aura))
+
+        // 2. Gathering ring: contracts from 84 pt to 42 pt (always outside the fingertip), brightens; flashes once when ready.
+        let ring = 84 - 42 * eased
+        context.opacity = min(1, (0.12 + 0.4 * eased) * fadeIn + 0.4 * pulse)
+        context.stroke(
+            Path(ellipseIn: CGRect(x: v.x - ring, y: v.y - ring, width: 2 * ring, height: 2 * ring)),
+            with: .color(warm), lineWidth: 0.7
+        )
+
+        // 3. Motes spiralling in.
+        let count = 7
+        for index in 0..<count {
+            var phase = elapsed * 0.55 + Double(index) / Double(count)
+            phase -= phase.rounded(.down)
+            let radius = 42 + 64 * (1 - phase)
+            let angle = Double(index) * 2 * .pi / Double(count) + elapsed * 0.9 + phase * 1.2
+            let p = SIMD2(v.x + cos(angle) * radius, v.y + sin(angle) * radius)
+            context.opacity = sin(.pi * phase) * (0.25 + 0.5 * eased) * fadeIn
+            context.fill(Path(ellipseIn: CGRect(x: p.x - 1.2, y: p.y - 1.2, width: 2.4, height: 2.4)), with: .color(warm))
+        }
+
+        // 4. Past the threshold, a tiny core at the exact birth point (seen as the finger lifts).
         if ready {
-            // Past the threshold, a tiny core appears: releasing now gives birth.
             let core = 0.8 + 1.4 * eased
-            context.opacity = smoothstep(Engine.Tuning.minimumHold, Engine.Tuning.minimumHold + 0.4, elapsed)
+            context.opacity = smoothstep(minimum, minimum + 0.4, elapsed)
             context.fill(Path(ellipseIn: CGRect(x: v.x - core, y: v.y - core, width: 2 * core, height: 2 * core)), with: .color(warm))
         }
         context.opacity = 1
