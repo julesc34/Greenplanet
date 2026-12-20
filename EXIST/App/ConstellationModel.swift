@@ -23,6 +23,8 @@ struct RenderFrame {
     let now: Date
     /// Shockwaves around newborn lights (off with Reduce Motion and in exports).
     var birthWaves = false
+    /// The last ripples of a hold that just ended.
+    var echo: HoldEcho? = nil
 }
 
 struct ExportPayload: Identifiable {
@@ -38,6 +40,8 @@ final class ConstellationModel {
     /// Debug only: a synthetic constellation, never saved.
     private(set) var isSynthetic = false
     private(set) var hold: HoldState?
+    /// The last ripples of the previous hold, still spreading for a moment.
+    private(set) var echo: HoldEcho?
     private(set) var camera = CameraState()
     var infoVisible = false
     var exportPayload: ExportPayload?
@@ -88,7 +92,8 @@ final class ConstellationModel {
             exposure: RenderStyle.exposure(worldPoints: scene.positions, scale: transform.scale),
             hold: hold,
             now: now,
-            birthWaves: options.birth == .bloom
+            birthWaves: options.birth == .bloom,
+            echo: echo
         )
     }
 
@@ -131,6 +136,7 @@ final class ConstellationModel {
     func holdEnded(now: Date) {
         guard let hold else { return }
         self.hold = nil
+        leaveEcho(of: hold, now: now)
         guard let intensity = Engine.intensity(forHold: now.timeIntervalSince(hold.start)),
               let shown = camera.frozen else {
             haptics.endHold(born: false) // released too early: the glow just fades, no message
@@ -147,10 +153,18 @@ final class ConstellationModel {
     }
 
     func holdCancelled() {
-        guard hold != nil else { return }
-        hold = nil
+        guard let hold else { return }
+        self.hold = nil
+        leaveEcho(of: hold, now: .now)
         haptics.endHold(born: false)
         camera.unfreeze(now: .now)
+    }
+
+    /// The waves already out keep spreading from where the finger was, pinned to the sky.
+    private func leaveEcho(of hold: HoldState, now: Date) {
+        guard var view = camera.frozen else { return }
+        view.viewSize = lastViewSize
+        echo = HoldEcho(start: hold.start, end: now, world: view.toWorld(hold.viewPoint), seed: Ripples.seed(for: hold.start))
     }
 
     /// VoiceOver action: the hold gesture is hard to perform with VoiceOver on.

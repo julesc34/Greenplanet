@@ -87,106 +87,66 @@ enum ConstellationRenderer {
         }
         context.opacity = 1
 
-        // 3. Birth shockwaves: they leave each newborn light and follow it while the camera glides.
+        // 3. Birth wave: it leaves each newborn light and follows it while the camera glides.
         if frame.birthWaves {
-            for star in stars where star.age < birthWaveDuration {
-                let t = star.age / birthWaveDuration
-                let w = 1 - pow(1 - t, 3) // fast, then slowing down
-                drawWave(
-                    at: transform.toView(star.position),
-                    radius: 16 + (110 + 170 * star.intensity) * w,
-                    thickness: 6 + 22 * (1 - w),
-                    opacity: pow(1 - t, 2) * (0.3 + 0.45 * star.intensity),
-                    color: Color(star.color), in: &context
+            for star in stars where star.age < Ripples.birthLife {
+                guard let shape = Ripples.birthShape(age: star.age, intensity: star.intensity) else { continue }
+                Ripples.drawWave(
+                    at: transform.toView(star.position), radius: shape.radius, thickness: shape.thickness,
+                    opacity: shape.opacity, color: Color(star.color), in: &context
                 )
             }
             context.opacity = 1
         }
 
-        // 4. The light being called under the finger.
-        if let hold = frame.hold {
-            drawHold(hold, now: frame.now, glow: &glow, in: &context)
-        }
-    }
-
-    /// A soft, thick ring of light: a shockwave.
-    static func drawWave(at center: SIMD2<Double>, radius: Double, thickness: Double, opacity: Double, color: Color, in context: inout GraphicsContext) {
-        guard opacity > 0.003, radius > 0 else { return }
-        let outer = radius + thickness
-        let inner = max(0, radius - thickness)
-        context.opacity = 1
-        context.fill(
-            Path(ellipseIn: CGRect(x: center.x - outer, y: center.y - outer, width: 2 * outer, height: 2 * outer)),
-            with: .radialGradient(
-                Gradient(stops: [
-                    .init(color: color.opacity(0), location: 0),
-                    .init(color: color.opacity(opacity), location: 0.5),
-                    .init(color: color.opacity(0), location: 1),
-                ]),
-                center: center.cgPoint, startRadius: inner, endRadius: outer
+        // 4. The last waves of a hold that just ended keep spreading, anchored to the sky.
+        if let echo = frame.echo, !echo.isOver(at: frame.now), frame.birthWaves {
+            drawCalling(
+                center: transform.toView(echo.world), start: echo.start, end: echo.end,
+                seed: echo.seed, now: frame.now, glow: &glow, in: &context
             )
-        )
-    }
-
-    /// Duration of the shockwave that leaves a newborn light.
-    static let birthWaveDuration: TimeInterval = 2.6
-
-    /// Hold shockwaves: waves per second at the start and at full charge (two waves in flight,
-    /// each takes 1 / rate seconds to spread out). Slow and calm, quickening only a little.
-    static let holdWaveRate: (start: Double, full: Double) = (0.4, 0.8)
-
-    /// Progress of the hold shockwaves after `elapsed` seconds: the integral of a rate that rises
-    /// with the charge, so the waves quicken smoothly and never jump or slow down.
-    static func holdWavePhase(elapsed: Double) -> Double {
-        let maximum = Engine.Tuning.maximumHold
-        let span = min(elapsed, maximum)
-        let steps = 24
-        var charged = 0.0
-        for i in 0..<steps {   // midpoint rule over [0, span]
-            let t = (Double(i) + 0.5) / Double(steps) * span
-            let p = smoothstep(0, maximum, t)
-            charged += (1 - pow(1 - p, 2)) * span / Double(steps)
         }
-        let a = holdWaveRate.start, b = holdWaveRate.full - holdWaveRate.start
-        return a * elapsed + b * (charged + max(0, elapsed - maximum))
+
+        // 5. The light being called under the finger.
+        if let hold = frame.hold {
+            drawCalling(
+                center: hold.viewPoint, start: hold.start, end: nil,
+                seed: Ripples.seed(for: hold.start), now: frame.now, glow: &glow, in: &context
+            )
+        }
     }
 
     /// The light being called. A fingertip hides ~20 pt around the touch point, so the visible
-    /// signal lives *around* the finger: a wide aura and slow shockwaves leaving the finger,
-    /// brighter as the light charges. Nothing orbits; the point itself never moves.
-    /// Same drawing as the web mock-up (Maquette/index.html, drawHold).
-    private static func drawHold(_ hold: HoldState, now: Date, glow: inout GraphicsContext.ResolvedImage, in context: inout GraphicsContext) {
+    /// signal lives *around* the finger: a soft aura and slow ripples (see `Ripples`).
+    /// Nothing orbits; the point itself (where the light will be born) never moves.
+    /// With `end`, the hold is over: no new wave, the aura fades, the last waves spread out.
+    /// Same drawing as the web mock-up (Maquette/index.html, drawCalling).
+    private static func drawCalling(center v: SIMD2<Double>, start: Date, end: Date?, seed: Double, now: Date, glow: inout GraphicsContext.ResolvedImage, in context: inout GraphicsContext) {
         let minimum = Engine.Tuning.minimumHold
-        let elapsed = max(0, now.timeIntervalSince(hold.start))
-        let progress = smoothstep(0, Engine.Tuning.maximumHold, elapsed)
-        let eased = 1 - pow(1 - progress, 2)
-        let ready = elapsed >= minimum
-        let pulse = ready ? exp(-(elapsed - minimum) / 0.35) : 0   // "the light is ready"
+        let elapsed = max(0, now.timeIntervalSince(start))
+        let released = end.map { max(0, $0.timeIntervalSince(start)) }
+        let held = min(elapsed, released ?? elapsed)          // the charge stops when the finger lifts
+        let eased = Ripples.charge(held)
         let fadeIn = smoothstep(0, 0.25, elapsed)
-        let v = hold.viewPoint
+        let fadeOut = released.map { 1 - smoothstep(0, Ripples.echoFade, elapsed - $0) } ?? 1
         let warm = Color(.sRGB, red: 1, green: 0.95, blue: 0.88, opacity: 1)
 
-        // 1. Aura, wider than the fingertip.
-        let aura = 46 + 64 * eased
-        glow.shading = .color(warm)
-        context.opacity = (0.10 + 0.28 * eased + 0.25 * pulse) * fadeIn
-        context.draw(glow, in: CGRect(x: v.x - aura, y: v.y - aura, width: 2 * aura, height: 2 * aura))
+        // 1. Aura, wider than the fingertip, with a soft swell when the light is ready.
+        if fadeOut > 0 {
+            let aura = 46 + 64 * eased
+            glow.shading = .color(warm)
+            context.opacity = (0.07 + 0.2 * eased + 0.1 * Ripples.readySwell(elapsed: held)) * fadeIn * fadeOut
+            context.draw(glow, in: CGRect(x: v.x - aura, y: v.y - aura, width: 2 * aura, height: 2 * aura))
+        }
 
-        // 2. Shockwaves: thick, soft, slow waves leaving the finger, a little more often and
-        //    brighter as the light charges. They start outside the fingertip.
-        let wavePhase = holdWavePhase(elapsed: elapsed)
-        for index in 0..<2 {
-            var w = wavePhase + Double(index) / 2
-            w -= w.rounded(.down)
-            drawWave(
-                at: v, radius: 30 + 110 * w, thickness: 10 + 16 * eased,
-                opacity: min(1, pow(1 - w, 1.5) * (0.18 + 0.5 * eased) * fadeIn + 0.35 * pulse * (1 - w)),
-                color: warm, in: &context
-            )
+        // 2. Ripples leaving the finger.
+        for wave in Ripples.waves(elapsed: elapsed, releasedAfter: released, seed: seed) {
+            let shape = Ripples.shape(of: wave)
+            Ripples.drawWave(at: v, radius: shape.radius, thickness: shape.thickness, opacity: shape.opacity, color: warm, in: &context)
         }
 
         // 3. Past the threshold, a tiny core at the exact birth point (seen as the finger lifts).
-        if ready {
+        if end == nil, elapsed >= minimum {
             let core = 0.8 + 1.4 * eased
             context.opacity = smoothstep(minimum, minimum + 0.4, elapsed)
             context.fill(Path(ellipseIn: CGRect(x: v.x - core, y: v.y - core, width: 2 * core, height: 2 * core)), with: .color(warm))
